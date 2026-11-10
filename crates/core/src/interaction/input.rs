@@ -163,8 +163,9 @@ impl Interaction {
     /// One key pressed on the top screen. In order: an open ask takes it; Return on a focus the player moved
     /// runs its row; an affordance the engine binds to it runs; Escape, F1 and Return run the `cancel`, `help` and `confirm` affordances, or a list's `activate` on its
     /// focused row; a row's hotkey chooses the row; the arrows, Home, End, Page keys and Tab move the focus
-    /// (or the tab, or the grid cursor); else the `any_key` affordance runs. `page` is the rows a page key
-    /// moves in the list with that id; `rows` gives the rows of a list that are loaded.
+    /// (or the tab, or the grid cursor); else a screen that reads its keys raw gets the key, else the `any_key`
+    /// affordance runs. `page` is the rows a page key moves in the list with that id; `rows` gives the rows of a
+    /// list that are loaded.
     pub fn press<'r>(
         &mut self,
         screen: &'r Screen,
@@ -209,6 +210,7 @@ impl Interaction {
             .or_else(|| self.press_tab_hotkey(screen, key))
             .or_else(|| self.press_hotkey(screen, key, rows))
             .or_else(|| self.press_move(screen, key, page, rows, true))
+            .or_else(|| press_raw(screen, key))
             .or_else(|| {
                 with_role(screen, AffordanceRole::AnyKey).map(|a| self.activate(screen, &a.id))
             })
@@ -778,4 +780,24 @@ impl Interaction {
             FieldKind::Text | FieldKind::Bool | FieldKind::Integer | FieldKind::Float => {}
         }
     }
+}
+
+/// A key a screen that only draws itself reads raw: its `edit` affordance that binds no key of its own takes the
+/// key's name (a typed character, or a name such as `F1`).
+fn press_raw(screen: &Screen, key: &str) -> Option<Outcome> {
+    let raw = screen.affordances.iter().find(|a| {
+        a.enabled
+            && a.role == Some(AffordanceRole::Edit)
+            && a.keys.is_empty()
+            && a.args.as_ref().is_some_and(|shape| shape.text.is_some())
+    })?;
+    let args = InvokeArgs {
+        text: Some(key.into()),
+        ..Default::default()
+    };
+    Some(Outcome {
+        invoke: Some((raw.id.clone(), args)),
+        consumed: true,
+        ..Default::default()
+    })
 }

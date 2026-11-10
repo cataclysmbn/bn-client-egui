@@ -1017,3 +1017,26 @@ fn left_and_right_switch_the_tabs_of_the_strip_that_has_the_focus() {
         Some(("kind", json!({"row": "kinds:2"})))
     );
 }
+
+#[test]
+fn a_screen_that_only_draws_itself_reads_unbound_keys_raw() {
+    let raw = json!({"id": "bn:key", "label": "Key", "keys": [], "enabled": true, "expect": "screen",
+        "role": "edit", "args": {"text": {}}});
+    let canvas = json!({"id": "canvas:screen", "kind": "canvas", "cols": 1, "rows": []});
+    let screen = screen_with(canvas.clone(), json!([raw, plain("CONFIRM", &["RETURN"])]));
+    let mut ui = Interaction::default();
+    assert_eq!(
+        invoked(&press(&mut ui, &screen, "T")),
+        Some(("bn:key", json!({"text": "T"})))
+    );
+    assert_eq!(
+        invoked(&press(&mut ui, &screen, "F5")),
+        Some(("bn:key", json!({"text": "F5"})))
+    );
+    assert_eq!(
+        invoked(&press(&mut ui, &screen, "RETURN")),
+        Some(("CONFIRM", json!({})))
+    );
+    let plain_screen = screen_with(canvas, json!([plain("CONFIRM", &["RETURN"])]));
+    assert_eq!(invoked(&press(&mut ui, &plain_screen, "T")), None);
+}
