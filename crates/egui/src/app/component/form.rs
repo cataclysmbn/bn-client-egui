@@ -90,7 +90,12 @@ impl<M: GameModel> App<M> {
                 .as_deref()
                 .and_then(|submit| find(screen, submit))
                 .filter(|a| a.role == Some(AffordanceRole::Confirm));
-            if let (FieldKind::Text, Some(fill), Some(submit)) = (field.kind, fill, submit) {
+            if let (
+                FieldKind::Text | FieldKind::Integer | FieldKind::Float,
+                Some(fill),
+                Some(submit),
+            ) = (field.kind, fill, submit)
+            {
                 let typed = editor::typing_prompt(
                     ui,
                     &screen.screen_id,
