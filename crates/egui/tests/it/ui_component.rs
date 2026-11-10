@@ -641,6 +641,21 @@ fn a_canvas_is_sized_to_the_window_and_keeps_its_grid() {
 }
 
 #[test]
+fn a_canvas_row_of_wide_glyphs_is_as_wide_as_the_same_cells_of_narrow_ones() {
+    let rows = vec![
+        json!([["0000000000", 15, 0]]),
+        json!([["██████████", 15, 0]]),
+    ];
+    let (mut h, _) = harness(game(10, rows));
+    // The bundled CJK face draws a block about twice as wide as a cell.
+    bn_client_egui::fonts::install_bundled(&h.ctx);
+    h.run_steps(4);
+    let narrow = h.get_by_label_contains("0000000000").rect();
+    let wide = h.get_by_label_contains("██████████").rect();
+    assert_eq!(wide.width(), narrow.width(), "{wide:?} vs {narrow:?}");
+}
+
+#[test]
 fn a_canvas_of_24_rows_is_not_clipped_by_the_dialog() {
     let rows = (0..24)
         .map(|n| json!([[format!("row{n:02}"), 15, 0]]))
