@@ -50,7 +50,7 @@ impl<M: GameModel> App<M> {
         let drawn =
             layout.is_some_and(|l| l.panels.iter().any(|p| matches!(p.body, Body::Drawn(_))));
         let row = ui
-            .data(|d| d.get_temp::<f32>(drawing_row_id()))
+            .data(|d| d.get_temp::<f32>(drawing_row_id("sidebar")))
             .filter(|r| drawn && *r > 0.0);
         let height = room.max(MIN_LIST);
         let height = row.map_or(height, |r| (height / r).floor().max(1.0) * r);
@@ -131,7 +131,7 @@ impl<M: GameModel> App<M> {
             Body::Compass(directions) => self.compass(ui, directions),
             Body::Drawn(drawing) => {
                 let room = egui::vec2(ui.available_width(), f32::INFINITY);
-                self.drawing(ui, (drawing.cols, &drawing.rows), room);
+                self.drawing(ui, (drawing.cols, &drawing.rows), room, "sidebar");
             }
             Body::Log => {}
         }

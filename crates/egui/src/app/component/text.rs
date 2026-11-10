@@ -4,9 +4,9 @@
 use super::*;
 use unicode_width::UnicodeWidthChar;
 
-/// Where `drawing` leaves the height of its rows, for a panel that scrolls it by whole rows.
-pub(in crate::app) fn drawing_row_id() -> egui::Id {
-    egui::Id::new("drawing_row")
+/// Where `drawing` leaves the height of its rows, for a panel that scrolls it by whole rows: one per drawing.
+pub(in crate::app) fn drawing_row_id(drawing: &str) -> egui::Id {
+    egui::Id::new(("drawing_row", drawing))
 }
 
 impl<M: GameModel> App<M> {
@@ -55,7 +55,7 @@ impl<M: GameModel> App<M> {
             ui.available_width(),
             ui.available_height() - canvas.rows.len() as f32,
         );
-        self.drawing(ui, (canvas.cols, &canvas.rows), room);
+        self.drawing(ui, (canvas.cols, &canvas.rows), room, "canvas");
     }
 
     /// `rows` of colored cells, `cols` wide, in a fixed-width font as large as lets them all fit `room`.
@@ -64,6 +64,7 @@ impl<M: GameModel> App<M> {
         ui: &mut egui::Ui,
         (cols, rows): (usize, &[crate::protocol::CanvasRow]),
         room: egui::Vec2,
+        name: &str,
     ) {
         let unit = 100.0;
         let cell = ui
@@ -95,7 +96,7 @@ impl<M: GameModel> App<M> {
                 .painter()
                 .layout_no_wrap("0".into(), font.clone(), egui::Color32::WHITE)
                 .size();
-            ui.data_mut(|d| d.insert_temp(drawing_row_id(), cell.y));
+            ui.data_mut(|d| d.insert_temp(drawing_row_id(name), cell.y));
             for row in rows {
                 let (rect, response) = ui.allocate_exact_size(
                     egui::vec2(cols as f32 * cell.x, cell.y),
