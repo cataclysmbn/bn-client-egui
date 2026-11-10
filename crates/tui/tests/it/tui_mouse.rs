@@ -123,3 +123,16 @@ fn the_wheel_on_the_map_with_no_menu_sends_nothing() {
     app.handle_mouse(mouse(MouseEventKind::ScrollDown, x, y));
     assert!(operations(&h).is_empty());
 }
+
+#[test]
+fn a_click_lands_on_the_square_drawn_under_it_after_the_view_moved_since_the_frame() {
+    let (mut app, h) = engine();
+    let t = render(&mut app);
+    let (x, y) = avatar(&t);
+    // The viewport the frame asked for takes effect on the next poll, which moves the view's origin.
+    app.model.poll();
+    app.handle_mouse(mouse(MouseEventKind::Down(MouseButton::Right), x + 2, y));
+    let want = app.model.origin().x + app.model.player().x + 2;
+    let ops = operations(&h);
+    assert_eq!(ops[0]["pos"]["x"], want);
+}
