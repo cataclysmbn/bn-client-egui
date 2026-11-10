@@ -185,6 +185,31 @@ fn events_arriving_while_resubscribing_are_ignored() {
 }
 
 #[test]
+fn a_snapshot_the_client_cannot_read_is_a_failure_and_no_resubscribe_follows() {
+    let (t, h) = ScriptedTransport::new();
+    let mut unreadable = subscribe_reply();
+    unreadable[0]["result"]["avatar"]["sidebar"] = json!({"limbs": "unreadable"});
+    let t = t
+        .on("bn.hello", vec![fixture("hello_result")])
+        .on("bn.subscribe", unreadable.clone())
+        .on("bn.subscribe", unreadable);
+    let mut m = EngineModel::new(Box::new(t));
+    m.poll();
+    for notice in ["events_other_epoch", "events_45_gap", "resync"] {
+        h.push(fixture(notice));
+        m.poll();
+    }
+    let failure = m.failure().expect("the unreadable snapshot is reported");
+    assert_eq!(failure.kind, bn_client_core::FailureKind::Incompatible);
+    assert!(
+        failure.message.starts_with("Bad snapshot: "),
+        "{}",
+        failure.message
+    );
+    assert_eq!(h.sent_methods(), ["bn.hello", "bn.subscribe"]);
+}
+
+#[test]
 fn epoch_mismatch_and_resync_resubscribe() {
     for notice in ["events_other_epoch", "resync"] {
         let (t, h) = session();
