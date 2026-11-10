@@ -1,7 +1,7 @@
 use crate::common::{fixture, session};
 use bn_client_egui::app::CELL;
 use bn_client_egui::transport::ScriptHandle;
-use bn_client_egui::{App, Clock, EngineModel, GameModel, MenuModel};
+use bn_client_egui::{App, Clock, EngineModel, GameModel};
 use eframe::egui::{self, accesskit};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -102,66 +102,6 @@ fn ground_and_inventory_come_from_the_engine_state() {
     h.get_by_label("Drop flashlight");
 }
 
-#[test]
-fn engine_menu_renders_choices_denials_and_submits_choose_and_cancel() {
-    let (mut h, script) = harness();
-    h.run_steps(3);
-    for name in ["events_41_walk", "events_42_message", "events_43_menu"] {
-        script.push(fixture(name));
-    }
-    h.run_steps(3);
-    h.get_by_label("Choose an item");
-    h.get_by_label("Too heavy");
-    h.get_by_label("tin can").click();
-    h.run_steps(2);
-    assert!(submits(&script).is_empty(), "disabled choice is inert");
-    h.get_by_label("combat knife").click();
-    h.run_steps(2);
-    let sent = submits(&script);
-    assert_eq!(
-        sent[0]["params"]["operation"],
-        json!({"kind":"choose","choice_id":"c:1"})
-    );
-    assert_eq!(sent[0]["params"]["expect"]["schema_id"], "s:pickup");
-    assert_eq!(h.state().model.menu().unwrap().choices.len(), 2);
-}
-
-#[test]
-fn engine_menu_cancel_button_submits_cancel() {
-    let (mut h, script) = harness();
-    h.run_steps(3);
-    for name in ["events_41_walk", "events_42_message", "events_43_menu"] {
-        script.push(fixture(name));
-    }
-    h.run_steps(3);
-    h.get_by_label("Cancel").click();
-    h.run_steps(2);
-    assert_eq!(
-        submits(&script)[0]["params"]["operation"],
-        json!({"kind":"cancel"})
-    );
-}
-
-#[test]
-fn closing_the_menu_event_removes_the_window() {
-    let (mut h, script) = harness();
-    h.run_steps(3);
-    for name in ["events_41_walk", "events_42_message", "events_43_menu"] {
-        script.push(fixture(name));
-    }
-    h.run_steps(3);
-    assert!(h.state().model.menu().is_some());
-    let mut closed = fixture("events_43_menu");
-    let ev = &mut closed["params"]["events"][0];
-    ev["sequence"] = "44".into();
-    ev["revision"] = "34".into();
-    ev["changes"]["interaction"]["interaction"] = serde_json::Value::Null;
-    script.push(closed);
-    h.run_steps(3);
-    assert!(h.state().model.menu().is_none());
-    assert!(h.query_by_label("Choose an item").is_none());
-}
-
 fn open_palette(h: &mut H) {
     h.event(egui::Event::Key {
         key: egui::Key::P,
@@ -207,14 +147,6 @@ fn typed_key_with_no_offered_action_submits_nothing() {
     assert!(submits(&script).is_empty(), "q is bound to nothing offered");
 }
 
-fn open_menu(h: &mut H, script: &ScriptHandle) {
-    h.run_steps(3);
-    for name in ["events_41_walk", "events_42_message", "events_43_menu"] {
-        script.push(fixture(name));
-    }
-    h.run_steps(3);
-}
-
 fn notice(stage: &str, error: Option<&str>) -> serde_json::Value {
     let words = match stage {
         "validated" => "Accepted.",
@@ -231,45 +163,20 @@ fn notice(stage: &str, error: Option<&str>) -> serde_json::Value {
     json!({"jsonrpc":"2.0","method":"bn.command","params":params})
 }
 
-fn click_choice(h: &mut H) {
-    h.get_by_label("combat knife").click();
+/// Presses the key of the engine's move up action, which submits it.
+fn move_up(h: &mut H) {
+    h.event(egui::Event::Text("k".into()));
     h.run_steps(2);
 }
 
 const SETTLE: Duration = Duration::from_millis(200);
 
 #[test]
-fn pressed_choice_is_highlighted_and_others_wait_once_the_command_outlasts_a_blink() {
-    let (mut h, script) = harness();
-    open_menu(&mut h, &script);
-    click_choice(&mut h);
-    h.run_steps(2);
-    h.state().clock().advance(SETTLE);
-    h.run_steps(2);
-    let pressed = h.get_by_label("combat knife");
-    assert_eq!(
-        pressed.accesskit_node().toggled(),
-        Some(accesskit::Toggled::True)
-    );
-    assert!(h.get_by_label("Cancel").accesskit_node().is_disabled());
-    script.push(notice("completed", None));
-    h.run_steps(3);
-    assert_ne!(
-        h.get_by_label("combat knife")
-            .accesskit_node()
-            .is_selected(),
-        Some(true)
-    );
-    assert!(!h.get_by_label("Cancel").accesskit_node().is_disabled());
-}
-
-#[test]
 fn status_line_names_the_stage_and_shows_the_engines_reason_for_a_rejection_in_its_words() {
     let (mut h, script) = harness();
-    open_menu(&mut h, &script);
     h.get_by_label("Ready");
-    click_choice(&mut h);
-    let line = h.get_by_label("combat knife: Received.");
+    move_up(&mut h);
+    let line = h.get_by_label("Move up: Received.");
     assert_eq!(
         line.accesskit_node().live(),
         egui::accesskit::Live::Polite,
@@ -277,20 +184,19 @@ fn status_line_names_the_stage_and_shows_the_engines_reason_for_a_rejection_in_i
     );
     script.push(notice("executing", None));
     h.run_steps(2);
-    h.get_by_label("combat knife: Under way.");
+    h.get_by_label("Move up: Under way.");
     script.push(notice("interrupted", Some("not_ready")));
     h.run_steps(2);
-    h.get_by_label("combat knife: Interrupted. The game is not ready.");
+    h.get_by_label("Move up: Interrupted. The game is not ready.");
 }
 
 #[test]
 fn status_line_keeps_executing_until_the_boundary_is_reached_then_goes_back_to_ready() {
     let (mut h, script) = harness();
-    open_menu(&mut h, &script);
-    click_choice(&mut h);
+    move_up(&mut h);
     script.push(notice("executing", None));
     h.run_steps(40);
-    h.get_by_label("combat knife: Under way.");
+    h.get_by_label("Move up: Under way.");
     assert!(h.state().model.busy(), "still busy without any bn.loading");
     script.push(notice("completed", None));
     h.run_steps(2);
@@ -306,9 +212,8 @@ fn spinners(h: &H) -> usize {
 #[test]
 fn a_spinner_runs_in_the_top_bar_while_a_command_executes_and_is_gone_when_it_completes() {
     let (mut h, script, clock) = harness_clocked();
-    open_menu(&mut h, &script);
     assert_eq!(spinners(&h), 0, "nothing runs yet");
-    click_choice(&mut h);
+    move_up(&mut h);
     script.push(notice("executing", None));
     h.run_steps(5);
     assert_eq!(
@@ -341,15 +246,14 @@ fn reduced_motion_shows_a_still_mark_in_place_of_the_spinner() {
     let mut h = Harness::builder()
         .with_size(egui::vec2(1100.0, 800.0))
         .build_ui_state(|ui, app: &mut App<EngineModel>| app.show(ui), app);
-    open_menu(&mut h, &script);
-    click_choice(&mut h);
+    move_up(&mut h);
     script.push(notice("executing", None));
     h.run_steps(5);
     clock_handle.advance(std::time::Duration::from_millis(500));
     h.run_steps(3);
     assert_eq!(spinners(&h), 0, "nothing spins");
     h.get_by_label("…");
-    h.get_by_label("combat knife: Under way.");
+    h.get_by_label("Move up: Under way.");
 }
 
 #[test]
@@ -379,40 +283,6 @@ fn map_click_marks_the_cell_before_the_route_arrives() {
     script.push(notice("completed", None));
     h.run_steps(3);
     assert_eq!(h.state().marker(), None, "cleared once the command ends");
-}
-
-#[test]
-fn tabbed_menu_shows_tabs_and_only_the_selected_tabs_entries_and_choosing_a_tab_submits_its_id() {
-    let (mut h, script) = harness();
-    h.run_steps(3);
-    for name in ["events_41_walk", "events_42_message"] {
-        script.push(fixture(name));
-    }
-    let mut menu = fixture("events_43_menu");
-    let ev = &mut menu["params"]["events"][0];
-    let row = |id: &str, label: &str, selected: bool, pane: Option<&str>| {
-        let mut c = json!({"id":id,"label":label,"description":"","denial":"","enabled":true,
-            "selectable":true,"selected":selected,"columns":[]});
-        if let Some(pane) = pane {
-            c["pane_id"] = pane.into();
-        }
-        c
-    };
-    ev["changes"]["interaction"]["interaction"]["choices"] = json!([
-        row("tab:new_game", "New Game", true, None),
-        row("tab:settings", "Settings", false, None),
-        row("new_game:tutorial", "Tutorial", false, Some("new_game")),
-    ]);
-    script.push(menu);
-    h.run_steps(3);
-    h.get_by_label("New Game");
-    h.get_by_label("Tutorial");
-    h.get_by_label("Settings").click();
-    h.run_steps(2);
-    assert_eq!(
-        submits(&script)[0]["params"]["operation"],
-        json!({"kind":"choose","choice_id":"tab:settings"})
-    );
 }
 
 fn click_map(h: &mut H, view: (f32, f32)) {
@@ -467,21 +337,6 @@ fn arrow_key_walks_after_the_map_was_clicked() {
     let ops = operations(&script);
     assert_eq!(ops.len(), 2, "{ops:?}");
     assert_eq!(ops[1], json!({"kind":"action","action_id":"UP"}));
-}
-
-#[test]
-fn arrow_key_in_a_menu_runs_the_action_the_menus_context_binds_to_it() {
-    let (mut h, script) = harness();
-    open_menu(&mut h, &script);
-    h.key_press(egui::Key::ArrowRight);
-    h.run_steps(3);
-    assert_eq!(
-        submits(&script)
-            .iter()
-            .map(|s| s["params"]["operation"].clone())
-            .collect::<Vec<_>>(),
-        [json!({"kind":"action","action_id":"RIGHT"})]
-    );
 }
 
 #[test]
@@ -631,163 +486,6 @@ fn status_line_offers_interrupt_only_once_a_command_has_run_long_enough_to_show(
     script.push(notice("completed", None));
     h.run_steps(3);
     assert!(h.query_by_label("Interrupt").is_none());
-}
-
-/// An options-like menu: one page tab and a row per editor kind, plus a row without one.
-fn settings_menu(script: &ScriptHandle, field: Option<serde_json::Value>) {
-    let mut menu = fixture("events_43_menu");
-    let ev = &mut menu["params"]["events"][0];
-    let row = |id: &str, label: &str, editor: Option<serde_json::Value>, enabled: bool| {
-        let mut c = json!({"id":id,"label":label,"description":"","denial":
-            if enabled { "" } else { "Prerequisite not met" },"enabled":enabled,
-            "selectable":enabled,"selected":false,"columns":[],"pane_id":"page:general"});
-        if let Some(editor) = editor {
-            c["editor"] = editor;
-        }
-        c
-    };
-    let editor =
-        |kind: &str, value: &str| json!({"type":kind,"value":value,"values":[],"max_length":-1});
-    let mut select = editor("select", "no");
-    select["values"] = json!([{"id":"no","label":"No"},{"id":"all","label":"All"}]);
-    let mut number = editor("integer", "7");
-    number["minimum"] = 0.into();
-    number["maximum"] = 60.into();
-    ev["changes"]["interaction"]["interaction"]["choices"] = json!([
-        {"id":"page:general","label":"General","description":"","denial":"","enabled":true,
-         "selectable":true,"selected":true,"columns":[]},
-        row("option:SAFEMODE", "Safe mode", Some(editor("bool", "true")), true),
-        row("option:DROP_EMPTY", "Drop empty containers", Some(select), true),
-        row("option:SAFEMODEPROXIMITY", "Proximity", Some(number), true),
-        row("option:LOCKED", "Locked", Some(editor("bool", "false")), false),
-        row("option:PLAIN", "Plain row", None, true),
-    ]);
-    if let Some(field) = field {
-        ev["changes"]["interaction"]["interaction"]["field"] = field;
-    }
-    script.push(menu);
-}
-
-fn open_settings(h: &mut H, script: &ScriptHandle, field: Option<serde_json::Value>) {
-    h.run_steps(3);
-    for name in ["events_41_walk", "events_42_message"] {
-        script.push(fixture(name));
-    }
-    settings_menu(script, field);
-    h.run_steps(3);
-}
-
-#[test]
-fn a_key_prompt_fills_its_field_with_the_next_key_and_a_function_key_by_its_name() {
-    let (mut h, script) = harness();
-    let field = json!({"id":"field:key","label":"New key","description":"","value":"","type":"key",
-        "max_length":-1,"printable":false});
-    open_settings(&mut h, &script, Some(field));
-    h.get_by_label("Press the new key");
-    h.event(egui::Event::Text("z".into()));
-    h.run_steps(3);
-    assert_eq!(
-        operations(&script),
-        [json!({"kind":"fill","field_id":"field:key","value":"z","submit":true})]
-    );
-}
-
-#[test]
-fn a_key_prompt_names_shift_tab_as_the_engine_does() {
-    let (mut h, script) = harness();
-    let field = json!({"id":"field:key","label":"New key","description":"","value":"","type":"key",
-        "max_length":-1,"printable":false});
-    open_settings(&mut h, &script, Some(field));
-    h.get_by_label("Press the new key");
-    h.event(egui::Event::Key {
-        key: egui::Key::Tab,
-        physical_key: None,
-        pressed: true,
-        repeat: false,
-        modifiers: egui::Modifiers::SHIFT,
-    });
-    h.run_steps(3);
-    assert_eq!(
-        operations(&script),
-        [json!({"kind":"fill","field_id":"field:key","value":"BACKTAB","submit":true})]
-    );
-}
-
-/// A list menu whose second row is disabled, with a hotkey on each; `field` is the prompt it also shows.
-fn hotkey_menu(h: &mut H, script: &ScriptHandle, field: Option<serde_json::Value>) {
-    h.run_steps(3);
-    for name in ["events_41_walk", "events_42_message"] {
-        script.push(fixture(name));
-    }
-    let mut menu = fixture("events_43_menu");
-    let interaction = &mut menu["params"]["events"][0]["changes"]["interaction"]["interaction"];
-    let row = |id: &str, label: &str, hotkey: &str, enabled: bool| {
-        json!({"id":id,"label":label,"description":"","denial":"","enabled":enabled,
-            "selectable":enabled,"selected":false,"columns":[],"hotkey":hotkey})
-    };
-    interaction["choices"] = json!([
-        row("first", "First row", "4", true),
-        row("second", "Second row", "b", false)
-    ]);
-    if let Some(field) = field {
-        interaction["field"] = field;
-    }
-    script.push(menu);
-    h.run_steps(3);
-}
-
-#[test]
-fn a_typed_hotkey_chooses_its_row_but_not_a_disabled_one() {
-    let (mut h, script) = harness();
-    hotkey_menu(&mut h, &script, None);
-    h.event(egui::Event::Text("b".into()));
-    h.run_steps(3);
-    assert!(operations(&script).is_empty(), "disabled row");
-    h.event(egui::Event::Text("4".into()));
-    h.run_steps(3);
-    assert_eq!(
-        operations(&script),
-        [json!({"kind":"choose","choice_id":"first"})]
-    );
-}
-
-#[test]
-fn a_hotkey_typed_into_a_filter_box_stays_text() {
-    let (mut h, script) = harness();
-    let field = json!({"id":"field:value","label":"Filter","description":"","value":"",
-        "type":"text","max_length":-1,"printable":true});
-    hotkey_menu(&mut h, &script, Some(field));
-    h.get_by_label("Filter").type_text("4");
-    h.run_steps(3);
-    assert!(operations(&script).iter().all(|o| o["kind"] != "choose"));
-}
-
-#[test]
-fn a_bare_text_prompt_is_a_field_that_enter_submits() {
-    let (mut h, script) = harness();
-    h.run_steps(3);
-    for name in ["events_41_walk", "events_42_message"] {
-        script.push(fixture(name));
-    }
-    let mut menu = fixture("events_43_menu");
-    let interaction = &mut menu["params"]["events"][0]["changes"]["interaction"]["interaction"];
-    interaction["choices"] = json!([]);
-    interaction["field"] = json!({"id":"field:value","label":"World name","description":"",
-        "value":"","type":"text","max_length":-1,"printable":true});
-    script.push(menu);
-    h.run_steps(3);
-    let prompt = h.get_by_role(accesskit::Role::TextInput);
-    prompt.click();
-    prompt.type_text("Ada");
-    h.run_steps(2);
-    script.push(notice("completed", None));
-    h.run_steps(2);
-    h.key_press(egui::Key::Enter);
-    h.run_steps(3);
-    assert_eq!(
-        operations(&script).last(),
-        Some(&json!({"kind":"fill","field_id":"field:value","value":"Ada","submit":true}))
-    );
 }
 
 mod failures {
@@ -978,41 +676,6 @@ mod overmap {
             &json!({"kind":"invoke","affordance_id":"QUIT","args":{}})
         );
     }
-}
-
-#[test]
-fn a_menu_entry_is_where_it_stays_on_the_first_frame_the_menu_is_shown() {
-    let (mut h, script) = harness();
-    h.run_steps(3);
-    for name in ["events_41_walk", "events_42_message"] {
-        script.push(fixture(name));
-    }
-    let mut menu = fixture("events_43_menu");
-    let ev = &mut menu["params"]["events"][0];
-    let row = |id: &str, label: &str, selected: bool| {
-        json!({"id":id,"label":label,"description":"","denial":"","enabled":true,
-            "selectable":true,"selected":selected,"columns":[]})
-    };
-    ev["changes"]["interaction"]["interaction"]["choices"] = json!([
-        row("tab:new_game", "New Game", true),
-        row("tab:settings", "Settings", false),
-        row("tab:help", "Help", false),
-    ]);
-    script.push(menu);
-    let mut seen = Vec::new();
-    for _ in 0..12 {
-        h.run_steps(1);
-        if let Some(node) = h.query_by_label("New Game") {
-            seen.push(node.rect());
-        }
-    }
-    assert!(seen.len() >= 3, "the menu is shown: {seen:?}");
-    // egui lays a new window out invisibly once to measure it; the frame after that is the first one drawn.
-    let seen = &seen[1..];
-    assert!(
-        seen.iter().all(|r| *r == seen[0]),
-        "first frames moved the entry: {seen:?}"
-    );
 }
 
 #[test]

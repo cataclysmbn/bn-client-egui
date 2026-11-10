@@ -1,8 +1,9 @@
 //! Needs a real engine build: `BN_ENGINE=/path/to/cataclysm-bn-tiles cargo test -p bn-client-core --test it live_timing:: -- --ignored --nocapture`
 //! Times starting the tutorial and loading its save, and what the loading screen showed each time.
+use crate::common::{choose_label, dismiss_popups};
 use bn_client_core::transport::StdioTransport;
 use bn_client_core::watchdog::Watchdog;
-use bn_client_core::{EngineModel, GameModel, MenuModel};
+use bn_client_core::{EngineModel, GameModel};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -34,16 +35,11 @@ fn wait_for(
         assert!(
             !watchdog.expired(model.received()),
             "timed out waiting for {what}: {:?}",
-            model.menu().map(|m| (m.context, m.title, m.message))
+            model.screens().last()
         );
         model.poll();
         // The tutorial save raises a harmless debug message while loading; acknowledge it.
-        if let Some(menu) = model.menu().filter(|m| m.context == "DEBUG_MSG")
-            && !model.busy()
-        {
-            let first = menu.choices.first().map(|c| c.id.clone());
-            first.iter().for_each(|id| model.choose(id));
-        }
+        crate::common::close_debug_message(model);
         match (model.loading(), loading_since) {
             (Some(l), None) => {
                 loading_since = Some(Instant::now());
@@ -64,36 +60,6 @@ fn wait_for(
         std::thread::sleep(Duration::from_millis(20));
     }
     phase
-}
-
-fn choose_label(model: &mut EngineModel, label: &str) {
-    wait_for(model, label, |m| {
-        m.menu()
-            .is_some_and(|x| x.choices.iter().any(|c| c.label == label))
-    });
-    wait_for(model, "idle", |m| !m.busy());
-    let id = model
-        .menu()
-        .and_then(|m| m.choices.into_iter().find(|c| c.label == label))
-        .expect("choice")
-        .id;
-    model.choose(&id);
-    wait_for(model, label, |m| !m.busy());
-}
-
-fn dismiss_popups(model: &mut EngineModel) {
-    std::thread::sleep(Duration::from_secs(1));
-    model.poll();
-    while let Some(menu) = model.menu().filter(|m| m.context != "MAIN_MENU") {
-        let id = menu.choices.first().map(|c| c.id.clone());
-        match id {
-            Some(id) if !menu.can_cancel => model.choose(&id),
-            _ => model.cancel_menu(),
-        }
-        wait_for(model, "popup closing", |m| !m.busy());
-        std::thread::sleep(Duration::from_millis(500));
-        model.poll();
-    }
 }
 
 #[test]
@@ -122,10 +88,7 @@ fn live_timing_of_starting_the_tutorial_and_loading_its_save() {
     wait_for(&mut model, "idle", |m| !m.busy());
     // The tutorial warns that its save is odd, then asks.
     for _ in 0..4 {
-        if model
-            .menu()
-            .is_some_and(|m| m.choices.iter().any(|c| c.label == "Yes"))
-        {
+        if crate::common::row_labelled(&model, "Yes").is_some() {
             break;
         }
         dismiss_one(&mut model);
@@ -151,14 +114,20 @@ fn live_timing_of_starting_the_tutorial_and_loading_its_save() {
     crate::common::main_menu_entry(&mut model, &entry);
     // The world's only character is the first row of the list that follows.
     wait_for(&mut model, "the character list", |m| {
-        m.menu().is_some_and(|x| !x.choices.is_empty())
+        !crate::common::top_rows(m).is_empty()
     });
-    let character = model.menu().unwrap().choices[0].id.clone();
+    let (list, character) = crate::common::top_rows(&model).remove(0);
     wait_for(&mut model, "idle", |m| !m.busy());
-    model.choose(&character);
+    let args = bn_client_core::protocol::InvokeArgs {
+        row: Some(character.id),
+        ..Default::default()
+    };
+    model
+        .invoke_affordance(&format!("bn:choose:{list}"), args)
+        .unwrap();
     // A debug message about the tutorial save may ask to continue first.
     let load = wait_for(&mut model, "the loaded map", |m| {
-        m.size().x > 0 && m.menu().is_none_or(|x| x.context != "MAIN_MENU")
+        m.size().x > 0 && crate::common::main_menu_tabs(m).is_empty()
     });
     let load_total = started.elapsed();
     let (load_steps, load_loading) = take_loading();
@@ -173,12 +142,8 @@ fn live_timing_of_starting_the_tutorial_and_loading_its_save() {
 }
 
 fn dismiss_one(model: &mut EngineModel) {
-    if let Some(menu) = model.menu() {
-        let id = menu.choices.first().map(|c| c.id.clone());
-        match id {
-            Some(id) if !menu.can_cancel => model.choose(&id),
-            _ => model.cancel_menu(),
-        }
+    if let Some(id) = crate::common::way_out(model) {
+        let _ = model.invoke_affordance(&id, Default::default());
         wait_for(model, "popup closing", |m| !m.busy());
     }
 }

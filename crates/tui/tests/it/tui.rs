@@ -1,6 +1,6 @@
 use crate::common::{connected, fixture, session};
 use bn_client_core::transport::ScriptHandle;
-use bn_client_core::{EngineModel, FakeModel, GameModel, MenuModel, Pos, Rgb};
+use bn_client_core::{EngineModel, FakeModel, GameModel, Pos, Rgb};
 use bn_client_tui::TuiApp;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::Terminal;
@@ -69,7 +69,7 @@ fn engine_with_look() -> (TuiApp<EngineModel>, ScriptHandle) {
         "changes":{"interaction":{"boundary_id":"b:13",
             "readiness":{"phase":"playing","game_ready":true,
                 "accepts_interaction_commands":true,"accepts_registered_actions":true},
-            "actions": actions, "interaction": null}}}]}}),
+            "actions": actions, "stack": crate::common::map_stack()}}}]}}),
     );
     app.model.poll();
     (app, h)
@@ -89,13 +89,6 @@ fn menu_actions() -> Value {
     ])
 }
 
-/// Ends the command in flight so the next key can be sent.
-fn finish(app: &mut TuiApp<EngineModel>, h: &ScriptHandle) {
-    h.push(json!({"jsonrpc":"2.0","method":"bn.command","params":{
-        "epoch":"e7f3","command_id":"c:5","stage":"completed"}}));
-    app.model.poll();
-}
-
 fn sent_actions(h: &ScriptHandle) -> Vec<Value> {
     submits(h)
         .iter()
@@ -103,27 +96,17 @@ fn sent_actions(h: &ScriptHandle) -> Vec<Value> {
         .collect()
 }
 
-/// Puts the engine's cursor on `focus` in the menu `fixture` event and gives it the menu actions.
-fn menu_event(mut menu: Value, focus: &str) -> Value {
-    let ev = &mut menu["params"]["events"][0]["changes"]["interaction"];
-    ev["actions"] = menu_actions();
-    ev["interaction"]["compat"] = json!({"focus":{"choice_id":focus},"panes":[]});
+/// The menu `fixture` event with the menu actions.
+fn menu_event(mut menu: Value) -> Value {
+    menu["params"]["events"][0]["changes"]["interaction"]["actions"] = menu_actions();
     menu
-}
-
-fn engine_n(commands: usize) -> (TuiApp<EngineModel>, ScriptHandle) {
-    let (t, h) = session();
-    let t = (0..commands).fold(t, |t, _| {
-        t.on("bn.command.submit", vec![fixture("submit_result")])
-    });
-    (TuiApp::new(connected(t)), h)
 }
 
 fn open_menu(app: &mut TuiApp<EngineModel>, h: &ScriptHandle) {
     for name in ["events_41_walk", "events_42_message"] {
         h.push(fixture(name));
     }
-    h.push(menu_event(fixture("events_43_menu"), "c:1"));
+    h.push(menu_event(fixture("events_43_menu")));
     app.model.poll();
 }
 
@@ -155,94 +138,6 @@ fn engine_map_uses_glyphs_and_game_colors_and_lists_actions_with_keys() {
         Color::Rgb(110, 240, 110),
         "light_green from the default palette"
     );
-}
-
-#[test]
-fn menu_overlay_shows_title_message_choices_and_denial() {
-    let (mut app, h) = engine();
-    open_menu(&mut app, &h);
-    let s = text(&render(&mut app));
-    for want in [
-        "Pick up",
-        "Choose an item",
-        "combat knife",
-        "tin can",
-        "Too heavy",
-    ] {
-        assert!(s.contains(want), "{want} in:\n{s}");
-    }
-}
-
-#[test]
-fn menu_keys_run_the_actions_the_menus_context_binds_and_the_player_may_rebind_them() {
-    let (mut app, h) = engine_n(4);
-    open_menu(&mut app, &h);
-    for (k, want) in [
-        (key(KeyCode::Down), "DOWN"),
-        (key(KeyCode::Enter), "CONFIRM"),
-        (ch('x'), "CONFIRM"),
-        (key(KeyCode::PageDown), "PAGE_DOWN"),
-    ] {
-        app.handle_key(k);
-        assert_eq!(sent_actions(&h).last(), Some(&json!(want)));
-        finish(&mut app, &h);
-    }
-    assert_eq!(sent_actions(&h).len(), 4);
-    app.handle_key(ch('q'));
-    assert_eq!(
-        sent_actions(&h).len(),
-        4,
-        "a key the menu does not bind does nothing"
-    );
-}
-
-#[test]
-fn the_highlight_is_the_engines_cursor() {
-    let (mut app, h) = engine();
-    open_menu(&mut app, &h);
-    assert_eq!(app.selected_label().as_deref(), Some("combat knife"));
-    h.push(menu_event(fixture("events_43_menu"), "c:2"));
-    let mut next = fixture("events_43_menu");
-    next["params"]["events"][0]["sequence"] = "44".into();
-    next["params"]["events"][0]["revision"] = "34".into();
-    h.push(menu_event(next, "c:2"));
-    app.model.poll();
-    assert_eq!(app.selected_label().as_deref(), Some("tin can"));
-}
-
-#[test]
-fn a_menu_shows_the_side_panel_text_of_the_row_under_the_cursor() {
-    let (mut app, h) = engine();
-    for name in ["events_41_walk", "events_42_message"] {
-        h.push(fixture(name));
-    }
-    let mut menu = fixture("events_43_menu");
-    let mut gate = row("entry:0", "north gate", true, None);
-    gate["description"] = "Distance: 3 <color_c_cyan>(12,4,0)</color>\nsecond panel line".into();
-    let mut other = row("entry:1", "south gate", false, None);
-    other["description"] = "Distance: 9".into();
-    menu["params"]["events"][0]["changes"]["interaction"]["interaction"]["choices"] =
-        json!([gate, other]);
-    h.push(menu_event(menu, "entry:0"));
-    app.model.poll();
-    let s = text(&render(&mut app));
-    assert!(
-        s.contains("Distance: 3 (12,4,0)"),
-        "markup is not printed:\n{s}"
-    );
-    assert!(s.contains("second panel line"), "{s}");
-    assert!(
-        !s.contains("Distance: 9"),
-        "only the cursor row's panel shows:\n{s}"
-    );
-}
-
-#[test]
-fn escape_closes_the_menu_through_the_engines_cancel_action() {
-    let (mut app, h) = engine();
-    open_menu(&mut app, &h);
-    app.handle_key(key(KeyCode::Esc));
-    assert_eq!(sent_actions(&h), [json!("QUIT")]);
 }
 
 #[test]
@@ -333,131 +228,6 @@ fn keys_do_not_reach_the_game_while_loading() {
     app.model.poll();
     app.handle_key(ch('k'));
     assert!(submits(&h).is_empty());
-}
-
-fn tabbed(h: &ScriptHandle, rows: Value) {
-    for name in ["events_41_walk", "events_42_message"] {
-        h.push(fixture(name));
-    }
-    let mut menu = fixture("events_43_menu");
-    menu["params"]["events"][0]["changes"]["interaction"]["interaction"]["choices"] = rows;
-    h.push(menu_event(menu, "new_game:tutorial"));
-}
-
-fn row(id: &str, label: &str, selected: bool, pane: Option<&str>) -> Value {
-    let mut c = json!({"id":id,"label":label,"description":"","denial":"","enabled":true,
-        "selectable":true,"selected":selected,"columns":[]});
-    if let Some(pane) = pane {
-        c["pane_id"] = pane.into();
-    }
-    c
-}
-
-fn main_menu(h: &ScriptHandle) {
-    tabbed(
-        h,
-        json!([
-            row("tab:new_game", "New Game", true, None),
-            row("tab:settings", "Settings", false, None),
-            row("new_game:tutorial", "Tutorial", false, Some("new_game")),
-            row(
-                "new_game:custom",
-                "Custom Character",
-                false,
-                Some("new_game")
-            ),
-        ]),
-    );
-}
-
-#[test]
-fn main_menu_shows_tabs_in_a_bar_above_the_selected_tabs_entries() {
-    let (mut app, h) = engine();
-    main_menu(&h);
-    app.model.poll();
-    let s = text(&render(&mut app));
-    let line = |want: &str| s.lines().position(|l| l.contains(want)).unwrap();
-    assert!(
-        s.lines()
-            .any(|l| l.contains("New Game") && l.contains("Settings")),
-        "{s}"
-    );
-    assert!(line("Settings") < line("Tutorial") && line("Tutorial") < line("Custom Character"));
-    assert!(!s.contains("> New Game"), "tabs are not list rows:\n{s}");
-    assert!(s.contains("> Tutorial"));
-}
-
-#[test]
-fn tab_keys_are_the_menus_next_and_previous_tab_actions() {
-    let (mut app, h) = engine_n(3);
-    main_menu(&h);
-    app.model.poll();
-    app.handle_key(key(KeyCode::Right));
-    assert_eq!(sent_actions(&h).last(), Some(&json!("NEXT_TAB")));
-    finish(&mut app, &h);
-    app.handle_key(key(KeyCode::Left));
-    assert_eq!(sent_actions(&h).last(), Some(&json!("PREV_TAB")));
-}
-
-#[test]
-fn confirm_on_a_tabbed_menu_is_the_engines_action_whichever_row_is_highlighted() {
-    let (mut app, h) = engine();
-    main_menu(&h);
-    app.model.poll();
-    app.handle_key(key(KeyCode::Enter));
-    assert_eq!(sent_actions(&h), [json!("CONFIRM")]);
-}
-
-#[test]
-fn long_menus_scroll_to_keep_the_engines_cursor_row_visible() {
-    let (mut app, h) = engine();
-    let rows = (0..60).map(|i| row(&format!("c:{i}"), &format!("Item {i}"), false, None));
-    for name in ["events_41_walk", "events_42_message"] {
-        h.push(fixture(name));
-    }
-    let mut menu = fixture("events_43_menu");
-    menu["params"]["events"][0]["changes"]["interaction"]["interaction"]["choices"] =
-        Value::Array(rows.collect());
-    h.push(menu_event(menu, "c:45"));
-    app.model.poll();
-    let s = text(&render(&mut app));
-    assert!(s.contains("> Item 45") && !s.contains("Item 3 "), "{s}");
-}
-
-#[test]
-fn korean_menu_rows_keep_the_popup_border_aligned() {
-    let (mut app, h) = engine();
-    tabbed(
-        &h,
-        json!([
-            row("c:0", "새 게임 시작하기", false, None),
-            row("c:1", "불러오기", false, None)
-        ]),
-    );
-    app.model.poll();
-    let t = render(&mut app);
-    let buf = t.backend().buffer();
-    let rows = (0..buf.area.height)
-        .filter(|&y| {
-            let line = (0..buf.area.width)
-                .map(|x| buf[(x, y)].symbol())
-                .collect::<String>()
-                .replace(' ', "");
-            line.contains("새게임") || line.contains("불러오기")
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(rows.len(), 2);
-    let edge = |y: u16| {
-        (0..buf.area.width)
-            .rev()
-            .find(|&x| buf[(x, y)].symbol() == "│")
-            .unwrap()
-    };
-    assert_eq!(
-        edge(rows[0]),
-        edge(rows[1]),
-        "same right border on every row"
-    );
 }
 
 #[test]
@@ -634,7 +404,6 @@ fn page_down_after_paging_past_the_oldest_line_moves_at_once() {
 #[test]
 fn wide_map_glyphs_do_not_shift_the_rest_of_the_row() {
     struct Wide(FakeModel);
-    impl MenuModel for Wide {}
     impl GameModel for Wide {
         fn size(&self) -> Pos {
             self.0.size()
@@ -698,29 +467,6 @@ fn loading_step_list_scrolls_to_keep_the_current_step_visible() {
     assert!(s.contains("> Step 80") && !s.contains("Step 3 "), "{s}");
 }
 
-#[test]
-fn long_menu_messages_wrap_inside_the_popup_for_latin_and_korean_text() {
-    let (mut app, h) = engine();
-    for name in ["events_41_walk", "events_42_message", "events_43_menu"] {
-        let mut ev = fixture(name);
-        if name == "events_43_menu" {
-            let long = format!("{} {}", "word ".repeat(30), "가나다라마바사".repeat(12));
-            ev["params"]["events"][0]["changes"]["interaction"]["interaction"]["message"] =
-                long.into();
-        }
-        h.push(ev);
-    }
-    app.model.poll();
-    let s = text(&render(&mut app)).replace(' ', "");
-    assert_eq!(
-        s.matches('사').count(),
-        12,
-        "every wrapped Korean cell is shown:\n{s}"
-    );
-    assert_eq!(s.matches("word").count(), 30);
-    assert!(s.contains("combat"), "choices still shown:\n{s}");
-}
-
 fn interrupts(h: &ScriptHandle) -> usize {
     h.sent_methods()
         .iter()
@@ -760,7 +506,7 @@ fn control_function_navigation_and_numpad_keys_reach_the_engines_actions() {
                        {"id":"pause","name":"Pause","keys":[".","NUMPAD_5"]},
                        {"id":"up","name":"Page","keys":["PPAGE"]},
                        {"id":"del","name":"Del","keys":["DELETE"]}],
-            "interaction":null}}}]}}),
+            "stack": crate::common::map_stack()}}}]}}),
     );
     app.model.poll();
     let sent = |app: &mut TuiApp<EngineModel>, e: KeyEvent| {
@@ -934,103 +680,6 @@ mod overmap {
 }
 
 #[test]
-fn a_menu_with_more_choices_than_listed_asks_for_the_next_page_near_the_end() {
-    let (t, h) = session();
-    let t = t.on(
-        "bn.interaction.choices",
-        vec![json!({"jsonrpc":"2.0","id":3,"result":{"boundary_id":"b:13","total":3,"choices":[
-            {"id":"c:3","label":"glass jar","enabled":true,"description":"","denial":"","selectable":true,
-             "selected":false,"columns":[]}]}})],
-    );
-    let mut app = TuiApp::new(connected(t));
-    for name in ["events_41_walk", "events_42_message"] {
-        h.push(fixture(name));
-    }
-    let mut menu = menu_event(fixture("events_43_menu"), "c:1");
-    menu["params"]["events"][0]["changes"]["interaction"]["interaction"]["choice_total"] = json!(3);
-    h.push(menu);
-    app.model.poll();
-    let _ = render(&mut app);
-    app.model.poll();
-    let asked = h
-        .sent()
-        .into_iter()
-        .filter(|m| m["method"] == "bn.interaction.choices")
-        .count();
-    assert_eq!(asked, 1);
-    assert!(text(&render(&mut app)).contains("glass jar"));
-}
-
-#[test]
-fn a_composed_screen_shows_its_text_and_its_actions_take_the_keys() {
-    let (mut app, h) = engine();
-    for name in ["events_41_walk", "events_42_message"] {
-        h.push(fixture(name));
-    }
-    let mut screen = fixture("events_43_menu");
-    let ev = &mut screen["params"]["events"][0]["changes"]["interaction"];
-    ev["actions"] = json!([{"id":"NEXT_TAB","name":"Next tab","keys":["TAB"]}]);
-    ev["interaction"]["kind"] = "custom".into();
-    ev["interaction"]["message"] = "Strength:    8\nDexterity:   8".into();
-    ev["interaction"]["choices"] = json!([]);
-    h.push(screen);
-    app.model.poll();
-    let s = text(&render(&mut app));
-    assert!(
-        s.contains("Strength:    8") && s.contains("Dexterity:   8"),
-        "{s}"
-    );
-    app.handle_key(key(KeyCode::Tab));
-    assert_eq!(sent_actions(&h), [json!("NEXT_TAB")]);
-}
-
-#[test]
-fn enter_chooses_the_cursor_row_when_the_menu_binds_no_confirm_key() {
-    let (mut app, h) = engine_n(1);
-    for name in ["events_41_walk", "events_42_message"] {
-        h.push(fixture(name));
-    }
-    let mut menu = menu_event(fixture("events_43_menu"), "c:1");
-    menu["params"]["events"][0]["changes"]["interaction"]["actions"] =
-        json!([{"id":"DOWN","name":"Down","keys":["DOWN"]}]);
-    h.push(menu);
-    app.model.poll();
-    app.handle_key(key(KeyCode::Enter));
-    assert_eq!(
-        submits(&h)[0]["params"]["operation"],
-        json!({"kind":"choose","choice_id":"c:1"})
-    );
-}
-
-#[test]
-fn a_fetched_page_keeps_the_client_highlight() {
-    let (t, h) = session();
-    let t = t.on(
-        "bn.interaction.choices",
-        vec![json!({"jsonrpc":"2.0","result":{"boundary_id":"b:13","total":3,"choices":[
-            {"id":"c:3","label":"glass jar","enabled":true,"description":"","denial":"","selectable":true,
-             "selected":false,"columns":[]}]}})],
-    );
-    let mut app = TuiApp::new(connected(t));
-    for name in ["events_41_walk", "events_42_message"] {
-        h.push(fixture(name));
-    }
-    let mut menu = menu_event(fixture("events_43_menu"), "c:1");
-    let ev = &mut menu["params"]["events"][0]["changes"]["interaction"];
-    ev["actions"] = json!([]);
-    ev["interaction"]["choice_total"] = json!(3);
-    ev["interaction"]["choices"][1]["enabled"] = json!(true);
-    ev["interaction"]["choices"][1]["selectable"] = json!(true);
-    h.push(menu);
-    app.model.poll();
-    app.handle_key(key(KeyCode::Down));
-    assert_eq!(app.selected_label().as_deref(), Some("tin can"));
-    app.model.poll();
-    assert_eq!(app.model.menu().unwrap().choices.len(), 3, "the page came");
-    assert_eq!(app.selected_label().as_deref(), Some("tin can"));
-}
-
-#[test]
 fn a_menu_in_a_one_column_terminal_does_not_panic() {
     let (mut app, h) = engine();
     open_menu(&mut app, &h);
@@ -1041,7 +690,6 @@ fn a_menu_in_a_one_column_terminal_does_not_panic() {
 #[test]
 fn item_lists_beside_the_map_show_colour_tags_as_colour_not_text() {
     struct Tagged(FakeModel, Vec<String>);
-    impl MenuModel for Tagged {}
     impl GameModel for Tagged {
         fn size(&self) -> Pos {
             self.0.size()

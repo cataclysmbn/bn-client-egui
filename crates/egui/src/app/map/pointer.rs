@@ -65,8 +65,7 @@ impl<M: GameModel> App<M> {
         }
         // With nothing focused, an arrow key would move egui's focus onto a toolbar widget and a later
         // Space would press it, so the map holds the focus.
-        if (self.refocus_map || ui.memory(|m| m.focused()).is_none()) && self.model.menu().is_none()
-        {
+        if self.refocus_map || ui.memory(|m| m.focused()).is_none() {
             self.refocus_map = false;
             response.request_focus();
         }
@@ -107,9 +106,7 @@ impl<M: GameModel> App<M> {
         cursor: Pos,
     ) {
         // A dialog on top owns the pointer; the tooltip would hang over it.
-        let tip = self.model.menu().is_none()
-            && self.palette.is_none()
-            && !response.context_menu_opened();
+        let tip = self.palette.is_none() && !response.context_menu_opened();
         let under = response
             .hover_pos()
             .map_or(cursor, |p| canvas.square_at(p, scene));

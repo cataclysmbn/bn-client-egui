@@ -3,28 +3,32 @@
 //!
 //! `BN_ENGINE=<engine> SHOT_DIR=<dir> cargo test --release -p bn-client-egui --test it live_mouse:: -- --ignored
 //! --nocapture`; `BN_ROOT` names the game root when it is not beside the engine.
+use crate::common::live::fill;
 use crate::common::live::{H, new_game, pick, run_until, save, settle, tiled};
 use bn_client_egui::app::CELL;
+use bn_client_egui::interaction::on_map;
 use bn_client_egui::protocol::{Component, InvokeArgs};
-use bn_client_egui::{GameModel, MenuModel, Pos};
+use bn_client_egui::{GameModel, Pos};
 use eframe::egui;
 use egui_kittest::kittest::{NodeT, Queryable};
 use std::time::Duration;
 
 fn dismiss_popups(h: &mut H) {
     for _ in 0..20 {
-        let Some(menu) = h.state().model.menu() else {
-            return;
-        };
-        match menu.choices.first().map(|c| c.id.clone()) {
-            _ if menu.context == "DIALOGUE_CHOOSE_RESPONSE" => leave_talk(h),
-            Some(id) if !menu.can_cancel => h.state_mut().model.choose(&id),
-            _ => h.state_mut().model.cancel_menu(),
+        let top = h.state().model.screens().last().cloned();
+        match top {
+            None => return,
+            Some(s) if on_map(std::slice::from_ref(&s)) => return,
+            Some(s) if s.affordances.iter().any(|a| a.id == "talk:respond") => leave_talk(h),
+            Some(_) => crate::common::live::dismiss_popup(h),
         }
         run_until(h, "popup", 180, |h| !h.state().model.busy());
         h.run_steps(3);
     }
-    panic!("a pop-up stays open: {:?}", h.state().model.menu());
+    panic!(
+        "a pop-up stays open: {:?}",
+        h.state().model.screens().last()
+    );
 }
 
 /// Leaves a conversation, which has no cancel, by its last response, as a person who walks up to talk may start one.
@@ -298,15 +302,9 @@ fn the_square_menu_on_a_person_and_on_vehicle_controls_beside_the_avatar() {
     pick(&mut h, "Spawn a vehicle");
     pick(&mut h, "(bicycle)");
     pick(&mut h, "Undamaged");
-    let field = h
-        .state()
-        .model
-        .menu()
-        .and_then(|m| m.field)
-        .expect("the direction prompt");
-    h.state_mut().model.fill(&field.id, "-90", true);
+    fill(&mut h, "-90");
     run_until(&mut h, "the bicycle", 120, |h| {
-        h.state().model.menu().is_none() && !h.state().model.busy()
+        on_map(h.state().model.screens()) && !h.state().model.busy()
     });
     dismiss_popups(&mut h);
     let part = |h: &H, at: Pos, name: &str| {
@@ -356,15 +354,9 @@ fn the_vehicle_screen_draws_its_parts_with_the_tileset() {
     pick(&mut h, "Spawn a vehicle");
     pick(&mut h, "(bicycle)");
     pick(&mut h, "Undamaged");
-    let field = h
-        .state()
-        .model
-        .menu()
-        .and_then(|m| m.field)
-        .expect("the direction prompt");
-    h.state_mut().model.fill(&field.id, "0", true);
+    fill(&mut h, "0");
     run_until(&mut h, "the bicycle", 120, |h| {
-        h.state().model.menu().is_none() && !h.state().model.busy()
+        on_map(h.state().model.screens()) && !h.state().model.busy()
     });
     dismiss_popups(&mut h);
     // The bicycle is two squares long; the square east of the avatar is a part of it.

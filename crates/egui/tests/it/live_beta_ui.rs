@@ -2,13 +2,15 @@
 //! the windows of a play session are saved as pictures at 1280x800 and 1920x1080.
 //!
 //! `BN_ENGINE=<engine> SHOT_DIR=<dir> cargo test -p bn-client-egui --test it live_beta_ui:: -- --ignored --nocapture`
+use crate::common::live::in_screen;
 use crate::common::live::{
     H, english_transport, new_game, pick, root, run_until, save, save_legible, settle,
 };
 use bn_client_egui::App;
 use bn_client_egui::EngineModel;
+use bn_client_egui::GameModel;
+use bn_client_egui::interaction::on_map;
 use bn_client_egui::protocol::{InvokeArgs, ScreenRole};
-use bn_client_egui::{GameModel, MenuModel};
 use eframe::egui;
 use egui_kittest::kittest::{NodeT, Queryable};
 use std::time::Duration;
@@ -46,7 +48,7 @@ fn click(h: &mut H, pos: egui::Pos2) {
 /// Wields the inventory item `row` through the engine's wield list.
 fn wield(h: &mut H, row: &str) {
     run_until(h, "the map", 60, |h| {
-        !h.state().model.busy() && h.state().model.menu().is_none()
+        !h.state().model.busy() && on_map(h.state().model.screens())
     });
     assert!(h.state_mut().model.invoke_action("wield"));
     run_until(h, "the wield list", 60, |h| {
@@ -74,7 +76,7 @@ fn gone_within(h: &mut H, frames: usize) -> bool {
     for _ in 0..frames {
         h.run_steps(1);
         std::thread::sleep(Duration::from_millis(30));
-        if h.state().model.menu().is_none() {
+        if on_map(h.state().model.screens()) {
             return true;
         }
     }
@@ -92,9 +94,7 @@ fn a_click_on_a_prompt_choice_acts_on_the_first_press() {
     for trial in 0..10 {
         // Wielding the other of the two items asks what to do with the one in hand.
         wield(&mut h, ["item:13", "item:12"][trial % 2]);
-        run_until(&mut h, "the prompt", 60, |h| {
-            h.state().model.menu().is_some()
-        });
+        run_until(&mut h, "the prompt", 60, |h| in_screen(&h.state().model));
         settle(&mut h);
         let at = h
             .get_by_label_contains("Store in inventory")
@@ -108,7 +108,7 @@ fn a_click_on_a_prompt_choice_acts_on_the_first_press() {
             missed += 1;
             println!(
                 "MISSED trial {trial}: menu {:?} busy {} command {:?}",
-                h.state().model.menu().map(|m| m.message),
+                h.state().model.screens().last().map(|s| &s.screen_id),
                 h.state().model.busy(),
                 h.state().model.command()
             );

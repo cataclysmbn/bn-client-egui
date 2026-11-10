@@ -269,23 +269,6 @@ fn named(ctx: &egui::Context, id: egui::Id, label: &str, required: bool) {
     });
 }
 
-/// The engine asks for a key: the next key press names it. Escape is left to the cancel button.
-pub fn key_prompt(ui: &mut egui::Ui) -> Option<String> {
-    key_wait(ui);
-    ui.input(|i| {
-        i.events.iter().find_map(|event| match event {
-            egui::Event::Text(text) if !text.trim().is_empty() => Some(text.clone()),
-            egui::Event::Key {
-                key,
-                pressed: true,
-                modifiers,
-                ..
-            } if *key != egui::Key::Escape => crate::app::key_name(*key, *modifiers),
-            _ => None,
-        })
-    })
-}
-
 /// The line that asks for the key, read out as soon as it shows.
 pub fn key_wait(ui: &mut egui::Ui) {
     let label = ui.label(tr("Press the new key"));

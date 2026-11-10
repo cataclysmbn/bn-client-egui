@@ -12,9 +12,7 @@ use map::MapView;
 
 mod component;
 mod input;
-pub(crate) use input::key_name;
 mod map;
-mod menu;
 mod palette;
 mod sidebar;
 mod sounds;
@@ -83,11 +81,6 @@ fn screen_kind(screen: &bn_client_core::protocol::Screen) -> Option<String> {
     screen.kind.as_ref().map(|kind| format!("screen:{kind}"))
 }
 
-/// The tallest a 0.1 menu's list grows: the room under the window's top, less its title, tabs and description.
-fn dialog_scroll_height(ctx: &egui::Context) -> f32 {
-    (ctx.content_rect().height() * 0.88 - 150.0).max(150.0)
-}
-
 /// Names the drag handle of the panel with this id for screen readers.
 fn label_resize_handle(ctx: &egui::Context, panel: &str, label: &str) {
     ctx.accesskit_node_builder(egui::Id::new(panel).with("__resize"), |b| {
@@ -152,32 +145,14 @@ pub struct App<M: GameModel> {
     screen_shown: bool,
     /// The message log's height once the user has dragged its edge.
     log_height: Option<f32>,
-    /// Title of the menu that last took focus, so a menu is entered once, not on every frame.
-    menu_title: Option<String>,
-    /// A menu opened and its first control has not taken focus yet (it may be disabled for a frame).
-    focus_menu: bool,
     /// The menu just closed; the map takes focus back.
     refocus_map: bool,
     /// What the two message lists announce, so a burst in one frame is read whole.
     native_live: a11y::Announcer,
     command_live: a11y::Announcer,
     status_live: a11y::Announcer,
-    /// The enabled controls of the open menu, in Tab order, as of the last frame.
-    menu_ids: Vec<egui::Id>,
-    /// The controls of the open menu that stand for an engine action, for Alt+Up and Alt+Down.
-    action_ids: Vec<egui::Id>,
-    /// The same for the action palette.
+    /// The enabled controls of the action palette, in Tab order, as of the last frame.
     palette_ids: Vec<egui::Id>,
-    /// Where the engine's cursor was in the open menu, so keyboard focus can follow it.
-    menu_focus: Option<String>,
-    /// The engine's text prompt as last seen (field id, value), and the text typed into it.
-    prompt: ((String, String), String),
-    /// The newest prompt text not yet sent, and whether Enter asked to submit it.
-    prompt_send: Option<(String, String, bool)>,
-    /// The texts sent to the prompt since it opened, whose echoes from the engine are not news.
-    prompt_sent: Vec<String>,
-    /// An IME composition is open in the prompt: its preedit text is not typed yet.
-    prompt_composing: bool,
     /// Shots, explosions and floating text now playing on the map.
     effects: Effects,
     /// The map as a 3D scene, when asked for.
@@ -190,10 +165,6 @@ pub struct App<M: GameModel> {
     region: Option<egui::Rect>,
     /// The map canvas's top left corner and a square's side in the last frame, to place a window off the cursor.
     map_view: Option<MapView>,
-    /// The engine's selected row of the open menu, to keep it in view when the wheel moves it.
-    menu_cursor: Option<String>,
-    /// The text prompt that already took the keyboard focus when it opened.
-    prompt_focused: Option<String>,
     /// The engine's sound cues on the audio device.
     audio: crate::audio::Audio,
     /// The loading step the list was last scrolled to; scrolling again every frame would repaint forever.
@@ -230,19 +201,10 @@ impl<M: GameModel> App<M> {
             known_windows: Vec::new(),
             screen_shown: false,
             log_height: None,
-            menu_title: None,
-            focus_menu: false,
             refocus_map: false,
-            prompt: Default::default(),
-            prompt_send: None,
-            prompt_sent: Vec::new(),
-            prompt_composing: false,
             effects: Effects::default(),
             iso: View3d::default(),
-            menu_ids: Vec::new(),
-            action_ids: Vec::new(),
             palette_ids: Vec::new(),
-            menu_focus: None,
             native_live: a11y::Announcer::new(" "),
             command_live: a11y::Announcer::new(" "),
             status_live: a11y::Announcer::new(" "),
@@ -250,8 +212,6 @@ impl<M: GameModel> App<M> {
             sidebar: None,
             region: None,
             map_view: None,
-            menu_cursor: None,
-            prompt_focused: None,
             audio: Default::default(),
             scrolled_to: None,
         }
@@ -527,7 +487,7 @@ impl<M: GameModel> App<M> {
         self.client_settings(ctx);
         self.world_map(ctx);
         self.panel_windows(ctx);
-        self.menu_or_screen(ctx);
+        self.top_screen(ctx);
     }
 
     /// The client's own choices (view mode, tileset, motion), which are no part of the game.
@@ -627,12 +587,6 @@ impl<M: GameModel> App<M> {
         }
     }
 
-    /// No command has been in flight long enough to show; a controls row dims only after that, so a wheel step
-    /// or a short command never blinks it.
-    fn idle(&self) -> bool {
-        !(self.settled() && self.model.busy())
-    }
-
     /// The command in flight has lasted long enough to show; shorter ones never blink the controls.
     fn settled(&self) -> bool {
         self.pending_since
@@ -683,17 +637,6 @@ impl<M: GameModel> App<M> {
         }
         button
     }
-}
-
-/// Whether Tab and Shift+Tab are the engine's: its screen has tabs and no text box takes the keyboard.
-fn tab_is_engines(menu: &bn_client_core::Menu) -> bool {
-    menu.field.is_none() && !menu.tabs().is_empty()
-}
-
-/// Whether the keys pressed go to the engine: with no menu open, or in a menu that has no text field
-/// to type into.
-fn menu_forwards_keys(menu: Option<&bn_client_core::Menu>) -> bool {
-    menu.is_none_or(|m| m.acknowledges() || m.field.is_none())
 }
 
 impl<M: GameModel> eframe::App for App<M> {

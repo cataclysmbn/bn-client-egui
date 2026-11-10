@@ -37,8 +37,8 @@ pub(super) enum Placement {
     Over,
 }
 
-/// How the top screen is drawn: none when the map is on top or the engine has not described the screen by
-/// components yet, which stay with the 0.1 drawing.
+/// How the top screen is drawn: none when the map is on top or the engine describes the screen by no
+/// components.
 pub(super) fn placement(screens: &[Screen]) -> Option<Placement> {
     match interaction::described(screens)?.role {
         ScreenRole::Dialog => Some(Placement::Over),

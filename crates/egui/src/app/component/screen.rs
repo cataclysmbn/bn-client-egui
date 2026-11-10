@@ -15,8 +15,8 @@ impl<M: GameModel> App<M> {
         }
     }
 
-    /// The screen on top drawn from its components when the engine describes it so, else the 0.1 menu.
-    pub(in crate::app) fn menu_or_screen(&mut self, ctx: &egui::Context) {
+    /// The screen on top drawn from its components; the map draws itself.
+    pub(in crate::app) fn top_screen(&mut self, ctx: &egui::Context) {
         self.sync_screens();
         self.backdrop(ctx);
         self.paint_icons();
@@ -24,7 +24,7 @@ impl<M: GameModel> App<M> {
         // Only the lists of the top screen drawn this frame have a page: the backdrop's take no keys.
         self.screens.list_pages.borrow_mut().clear();
         let Some(top) = interaction::described(self.model.screens()) else {
-            return self.menu(ctx);
+            return;
         };
         let mut out = vec![];
         let cancel = interaction::with_role(top, AffordanceRole::Cancel).map(|a| a.id.clone());
@@ -88,7 +88,10 @@ impl<M: GameModel> App<M> {
         // A workspace fills the view edge to edge; its panels keep their own margins.
         let frame = match workspace::laid_out(screen) {
             Some(_) => egui::Frame::NONE.fill(tokens::DIALOG),
-            None => crate::app::menu::list_frame(ctx),
+            None => egui::Frame::window(&ctx.global_style())
+                .fill(tokens::DIALOG)
+                .stroke(egui::Stroke::new(1.0, tokens::BORDER))
+                .corner_radius(0),
         };
         let region = self.region.unwrap_or_else(|| ctx.content_rect());
         // The squares to keep clear: the engine's cursor and the avatar, a square around each.

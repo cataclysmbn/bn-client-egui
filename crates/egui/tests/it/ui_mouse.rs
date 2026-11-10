@@ -71,37 +71,13 @@ fn click(h: &mut H, pos: egui::Pos2, button: egui::PointerButton) {
     h.run_steps(2);
 }
 
-/// The pushed menu: rows and the registered actions the boundary offers.
-fn open_menu(
-    h: &mut H,
-    script: &ScriptHandle,
-    choices: Value,
-    actions: Value,
-    target: Option<Value>,
-) {
+/// The pushed menu: the fixture's pickup dialog over the map.
+fn open_menu(h: &mut H, script: &ScriptHandle) {
     h.run_steps(3);
-    for name in ["events_41_walk", "events_42_message"] {
+    for name in ["events_41_walk", "events_42_message", "events_43_menu"] {
         script.push(fixture(name));
     }
-    let mut menu = fixture("events_43_menu");
-    let change = &mut menu["params"]["events"][0]["changes"]["interaction"];
-    change["actions"] = actions;
-    change["interaction"]["choices"] = choices;
-    if let Some(target) = target {
-        change["interaction"]["kind"] = "target".into();
-        change["interaction"]["target"] = target;
-    }
-    script.push(menu);
     h.run_steps(3);
-}
-
-fn row(id: &str, label: &str, selected: bool, pane: Option<&str>) -> Value {
-    let mut c = json!({"id":id,"label":label,"description":"","denial":"","enabled":true,
-        "selectable":true,"selected":selected,"columns":[]});
-    if let Some(pane) = pane {
-        c["pane_id"] = pane.into();
-    }
-    c
 }
 
 #[test]
@@ -382,233 +358,6 @@ fn the_menu_acts_on_the_square_it_opened_on_after_the_view_scrolled() {
 }
 
 #[test]
-fn the_wheel_in_a_menu_the_engine_can_scroll_scrolls_the_clients_list_and_sends_no_scroll_action() {
-    let (mut h, script) = harness();
-    let actions =
-        json!([{"id":"SCROLL_UP","name":"Scroll up"},{"id":"SCROLL_DOWN","name":"Scroll down"}]);
-    let rows = (0..30)
-        .map(|i| row(&format!("c:{i}"), &format!("entry {i}"), i == 0, None))
-        .collect::<Vec<_>>();
-    open_menu(&mut h, &script, json!(rows), actions, None);
-    let before = h.get_by_label("entry 10").rect();
-    h.hover_at(egui::pos2(400.0, 300.0));
-    for _ in 0..3 {
-        h.event(egui::Event::MouseWheel {
-            unit: egui::MouseWheelUnit::Line,
-            delta: egui::vec2(0.0, -1.0),
-            modifiers: egui::Modifiers::NONE,
-            phase: egui::TouchPhase::Move,
-        });
-        h.run_steps(3);
-    }
-    assert!(operations(&script).is_empty());
-    assert!(h.get_by_label("entry 10").rect().min.y < before.min.y - 20.0);
-}
-
-#[test]
-fn the_wheel_in_a_scrollable_menu_never_blinks_the_cancel_button() {
-    let (mut h, script) = harness();
-    let actions =
-        json!([{"id":"SCROLL_UP","name":"Scroll up"},{"id":"SCROLL_DOWN","name":"Scroll down"}]);
-    let rows = (0..30)
-        .map(|i| row(&format!("c:{i}"), &format!("entry {i}"), i == 0, None))
-        .collect::<Vec<_>>();
-    open_menu(&mut h, &script, json!(rows), actions, None);
-    h.hover_at(egui::pos2(400.0, 300.0));
-    for _ in 0..6 {
-        h.event(egui::Event::MouseWheel {
-            unit: egui::MouseWheelUnit::Line,
-            delta: egui::vec2(0.0, -1.0),
-            modifiers: egui::Modifiers::NONE,
-            phase: egui::TouchPhase::Move,
-        });
-        h.run_steps(1);
-        assert!(
-            !h.get_by_label("Cancel").accesskit_node().is_disabled(),
-            "Cancel went dim while a wheel step was in flight"
-        );
-    }
-}
-
-#[test]
-fn the_wheel_to_the_end_of_a_list_the_engine_has_more_of_fetches_the_next_page() {
-    let (mut h, script) = harness();
-    h.run_steps(3);
-    for name in ["events_41_walk", "events_42_message"] {
-        script.push(fixture(name));
-    }
-    let mut menu = fixture("events_43_menu");
-    let change = &mut menu["params"]["events"][0]["changes"]["interaction"]["interaction"];
-    change["choices"] = (0..30)
-        .map(|i| row(&format!("c:{i}"), &format!("entry {i}"), false, None))
-        .collect();
-    change["choice_total"] = json!(90);
-    script.push(menu);
-    h.run_steps(3);
-    let pages = |script: &ScriptHandle| {
-        script
-            .sent_methods()
-            .iter()
-            .filter(|m| *m == "bn.interaction.choices")
-            .count()
-    };
-    assert_eq!(
-        pages(&script),
-        0,
-        "the first page is all it asks for at first"
-    );
-    h.hover_at(egui::pos2(300.0, 200.0));
-    for _ in 0..10 {
-        h.event(egui::Event::MouseWheel {
-            unit: egui::MouseWheelUnit::Line,
-            delta: egui::vec2(0.0, -10.0),
-            modifiers: egui::Modifiers::NONE,
-            phase: egui::TouchPhase::Move,
-        });
-        h.run_steps(3);
-    }
-    assert_eq!(pages(&script), 1);
-}
-
-#[test]
-fn a_menu_without_engine_scrolling_scrolls_its_own_list_and_sends_nothing() {
-    let (mut h, script) = harness();
-    let rows = (0..60)
-        .map(|i| row(&format!("c:{i}"), &format!("entry {i}"), false, None))
-        .collect::<Vec<_>>();
-    open_menu(&mut h, &script, json!(rows), json!([]), None);
-    h.hover_at(egui::pos2(300.0, 200.0));
-    h.event(egui::Event::MouseWheel {
-        unit: egui::MouseWheelUnit::Line,
-        delta: egui::vec2(0.0, -3.0),
-        modifiers: egui::Modifiers::NONE,
-        phase: egui::TouchPhase::Move,
-    });
-    h.run_steps(4);
-    assert!(operations(&script).is_empty());
-}
-
-#[test]
-fn clicking_tabs_rows_and_column_rows_chooses_them_by_id() {
-    let (mut h, script) = harness();
-    let rows = json!([
-        row("tab:a", "General", true, None),
-        row("tab:b", "Other", false, None),
-        row("column:1", "Rules", false, Some("columns")),
-        row("rule:0", "*knife*", true, Some("rules")),
-    ]);
-    open_menu(&mut h, &script, rows, json!([]), None);
-    for (label, id) in [
-        ("Other", "tab:b"),
-        ("Rules", "column:1"),
-        ("*knife*", "rule:0"),
-    ] {
-        h.get_by_label(label).click();
-        h.run_steps(2);
-        script.push(
-            json!({"jsonrpc":"2.0","method":"bn.command","params":{"epoch":"e7f3",
-            "command_id":"c:5","stage":"completed"}}),
-        );
-        h.run_steps(3);
-        assert_eq!(
-            operations(&script).last().unwrap(),
-            &json!({"kind":"choose","choice_id":id})
-        );
-    }
-}
-
-#[test]
-fn while_looking_the_mouse_moves_the_engines_cursor_and_a_second_click_confirms_it() {
-    let (mut h, script) = harness();
-    let target = json!({"current":{"dim":"","x":3,"y":4,"z":0}});
-    open_menu(
-        &mut h,
-        &script,
-        json!([]),
-        json!([{"id":"CONFIRM","name":"Confirm","keys":["RETURN"]}]),
-        Some(target),
-    );
-    // Hovering another square sends the engine's own set_target, as MOUSE_MOVE does natively. The avatar
-    // walked to x 4 and the view followed, so two squares east of the centre is x 6.
-    let away = square(&mut h, (22.5, 12.5));
-    h.hover_at(away);
-    h.run_steps(3);
-    assert_eq!(
-        operations(&script),
-        [json!({"kind":"set_target","pos":{"dim":"","x":6,"y":4,"z":0}})]
-    );
-    // On the cursor's own square a click is the screen's Enter instead of travelling.
-    script.push(
-        json!({"jsonrpc":"2.0","method":"bn.command","params":{"epoch":"e7f3",
-        "command_id":"c:5","stage":"completed"}}),
-    );
-    h.run_steps(3);
-    let here = {
-        let origin = h.state().map_squares().unwrap().min;
-        let view = h.state().model.focus().expect("the engine cursor");
-        origin + egui::vec2(view.x as f32 + 0.5, view.y as f32 + 0.5) * CELL
-    };
-    click(&mut h, here, egui::PointerButton::Primary);
-    let ops = operations(&script);
-    assert_eq!(
-        ops.last().unwrap(),
-        &json!({"kind":"action","action_id":"CONFIRM"}),
-        "{ops:?}"
-    );
-}
-
-#[test]
-fn hovering_the_engines_cursor_square_does_not_confirm_it() {
-    let (mut h, script) = harness();
-    let target = json!({"current":{"dim":"","x":3,"y":4,"z":0}});
-    open_menu(
-        &mut h,
-        &script,
-        json!([]),
-        json!([{"id":"CONFIRM","name":"Confirm"}]),
-        Some(target),
-    );
-    let here = {
-        let origin = h.state().map_squares().unwrap().min;
-        let view = h.state().model.focus().expect("the engine cursor");
-        origin + egui::vec2(view.x as f32 + 0.5, view.y as f32 + 0.5) * CELL
-    };
-    h.hover_at(here);
-    h.run_steps(3);
-    assert_eq!(operations(&script), Vec::<Value>::new());
-}
-
-#[test]
-fn a_double_click_on_a_row_chooses_it_once_as_native_has_no_double_click() {
-    let (mut h, script) = harness();
-    let rows = json!([
-        row("c:0", "first", true, None),
-        row("c:1", "second", false, None),
-    ]);
-    open_menu(&mut h, &script, rows, json!([]), None);
-    let at = h.get_by_label("second").rect().center();
-    h.hover_at(at);
-    h.run_steps(2);
-    // Two presses in quick succession: the second finds a command in flight and is not sent.
-    for _ in 0..2 {
-        for pressed in [true, false] {
-            h.event(egui::Event::PointerButton {
-                pos: at,
-                button: egui::PointerButton::Primary,
-                pressed,
-                modifiers: egui::Modifiers::NONE,
-            });
-            h.run_steps(1);
-        }
-    }
-    h.run_steps(2);
-    assert_eq!(
-        operations(&script),
-        [json!({"kind":"choose","choice_id":"c:1"})]
-    );
-}
-
-#[test]
 fn the_map_does_not_move_with_the_length_of_the_hovered_description() {
     let long = "very dark interlocking wooden tiles that are more than likely treated against fire, with wooden posts and beams supporting a roof. ".repeat(4);
     let (t, _script) = session();
@@ -650,13 +399,7 @@ fn the_map_does_not_move_with_the_length_of_the_hovered_description() {
 #[test]
 fn a_square_under_an_open_screen_has_no_actions_and_asks_nothing() {
     let (mut h, script) = harness();
-    open_menu(
-        &mut h,
-        &script,
-        json!([row("c:0", "entry", false, None)]),
-        json!([]),
-        None,
-    );
+    open_menu(&mut h, &script);
     let asked = |script: &ScriptHandle| {
         script
             .sent()

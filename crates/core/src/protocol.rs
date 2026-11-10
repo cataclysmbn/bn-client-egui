@@ -1,9 +1,8 @@
-//! Serde types for the unified engine protocol 0.2 (newline-delimited JSON-RPC 2.0).
+//! Serde types for the unified engine protocol 0.3 (newline-delimited JSON-RPC 2.0).
 //! Shapes follow protocol-unification.md rev 2 (methods §1, clock §2, values §3).
 
 mod component;
 mod grid;
-mod menu;
 mod overmap;
 mod request;
 mod screen;
@@ -14,7 +13,6 @@ mod world;
 
 pub use component::*;
 pub use grid::*;
-pub use menu::*;
 pub use overmap::*;
 pub use request::*;
 pub use screen::*;
@@ -25,8 +23,8 @@ pub use world::*;
 
 use serde::{Deserialize, Serialize};
 
-pub const VERSION: &str = "0.2";
-/// The raw-byte SHA-256 prefix of the vendored `schema/0.2.schema.json`, computed by `build.rs`: what a 0.2 hello
+pub const VERSION: &str = "0.3";
+/// The raw-byte SHA-256 prefix of the vendored `schema/0.3.schema.json`, computed by `build.rs`: what a hello
 /// tells the engine this client was built against.
 pub const SCHEMA_HASH: &str = env!("BN_SCHEMA_HASH");
 

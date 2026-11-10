@@ -26,7 +26,7 @@ fn find<'a>(value: &'a Value, id: &str) -> Option<&'a Value> {
 fn editor() -> Value {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../core/tests/fixtures/0.2.examples/vehicle_editor.json"
+        "/../core/tests/fixtures/0.3.examples/vehicle_editor.json"
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();
     all["valid"]
@@ -239,7 +239,7 @@ fn the_zoom_gesture_scales_the_canvas_and_a_mount_names_its_parts() {
 fn open_with_full_pages() -> Value {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../core/tests/fixtures/0.2.examples/vehicle_editor.json"
+        "/../core/tests/fixtures/0.3.examples/vehicle_editor.json"
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();
     let mut screen = all["valid"]

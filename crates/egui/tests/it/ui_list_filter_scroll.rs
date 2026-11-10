@@ -12,7 +12,7 @@ type H<'a> = Harness<'a, App<EngineModel>>;
 /// The vehicle editor with a prototype open, its parts list holding `count` rows that match `filter`.
 fn editor(filter: &str, count: usize) -> Value {
     let path = format!(
-        "{}/../core/tests/fixtures/0.2.examples/vehicle_editor.json",
+        "{}/../core/tests/fixtures/0.3.examples/vehicle_editor.json",
         env!("CARGO_MANIFEST_DIR")
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();
@@ -58,7 +58,7 @@ fn push(script: &ScriptHandle, sequence: u32, screen: Value) {
         "boundary_id": format!("b:{sequence}"),
         "readiness": {"phase": "playing", "game_ready": true, "accepts_interaction_commands": true,
             "accepts_registered_actions": true},
-        "actions": [], "interaction": null, "stack": [map, screen]}}}]}}),
+        "actions": [], "stack": [map, screen]}}}]}}),
     );
 }
 

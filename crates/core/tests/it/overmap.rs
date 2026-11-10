@@ -1,6 +1,6 @@
 use crate::common::{connected, session};
 use bn_client_core::protocol::{Component, InvokeArgs, MapComponent, OvermapWire, WorldPos};
-use bn_client_core::{EngineModel, GameModel, MenuModel};
+use bn_client_core::{EngineModel, GameModel, interaction};
 use serde_json::{Value, json};
 
 /// The overmap screen the engine publishes: 4x3 squares centred on (cursor_x, 200, 0) with the player two
@@ -138,7 +138,10 @@ fn the_overmap_screen_is_a_map_component_with_squares_cursor_and_notes() {
     );
     assert_eq!(om.note(&at(99, 200, 0)).as_deref(), Some("cache"));
     assert_eq!(om.path, [at(101, 200, 0), at(102, 200, 0)]);
-    assert!(m.menu().is_none(), "the overmap is not a list menu");
+    assert!(
+        !interaction::on_map(m.screens()),
+        "the overmap holds the input"
+    );
     assert!(m.focus().is_none(), "its cursor is not a map square");
 }
 

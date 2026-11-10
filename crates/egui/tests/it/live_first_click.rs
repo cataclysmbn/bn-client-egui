@@ -1,9 +1,11 @@
 //! Against a real engine: one press and release on the world of the main menu's Load tab opens it.
 //!
 //! `BN_ENGINE=<engine> SHOT_DIR=<dir> cargo test -p bn-client-egui --test it live_first_click:: -- --ignored --nocapture`
-use crate::common::live::{H, engine, new_game, pick, root, run_until, save, settle};
+use crate::common::live::{
+    H, engine, in_screen, new_game, pick, root, run_until, save, says, settle,
+};
 use bn_client_egui::transport::{Profile, StdioTransport};
-use bn_client_egui::{App, EngineModel, GameModel, MenuModel};
+use bn_client_egui::{App, EngineModel, GameModel};
 use eframe::egui;
 use egui_kittest::kittest::Queryable;
 
@@ -58,7 +60,7 @@ fn one_click_on_a_world_of_the_load_tab_opens_its_characters() {
         new_game(&mut h, "new_game:play_now_default");
         assert!(h.state_mut().model.invoke_action("save"));
         run_until(&mut h, "the save question", 60, |h| {
-            h.state().model.menu().is_some()
+            in_screen(&h.state().model)
         });
         pick(&mut h, "Yes");
         run_until(&mut h, "the main menu", 120, |h| {
@@ -81,10 +83,7 @@ fn one_click_on_a_world_of_the_load_tab_opens_its_characters() {
     let at = h.get_by_label_contains("(1)").rect().center();
     click(&mut h, at);
     run_until(&mut h, "the characters of the world", 20, |h| {
-        h.state()
-            .model
-            .menu()
-            .is_some_and(|m| m.message.contains("Load character"))
+        says(&h.state().model, "Load character")
     });
     settle(&mut h);
     save(&mut h, "after-one-click.png");

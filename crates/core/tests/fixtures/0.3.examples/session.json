@@ -4,7 +4,7 @@
       "name": "hello result",
       "def": "hello_result",
       "value": {
-        "version": "0.2",
+        "version": "0.3",
         "epoch": "epoch:e7f3",
         "engine": {
           "build": "0.9.1-1234-gabc",
@@ -28,7 +28,7 @@
       "name": "hello result with credit delivery",
       "def": "hello_result",
       "value": {
-        "version": "0.2",
+        "version": "0.3",
         "epoch": "epoch:e7f3",
         "engine": {
           "build": "0.9.1-1234-gabc",
@@ -57,7 +57,7 @@
       "name": "hello result echoing the frame rate cap",
       "def": "hello_result",
       "value": {
-        "version": "0.2",
+        "version": "0.3",
         "epoch": "epoch:e7f3",
         "engine": {
           "build": "0.9.1-1234-gabc",
@@ -88,7 +88,7 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -102,7 +102,7 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -120,7 +120,7 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -137,7 +137,7 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -155,7 +155,7 @@
       "name": "hello with the tints of a tileset",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-client",
@@ -451,7 +451,7 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -471,7 +471,7 @@
       "name": "hello result naming the locale and the role",
       "def": "hello_result",
       "value": {
-        "version": "0.2",
+        "version": "0.3",
         "epoch": "epoch:e7f3",
         "engine": {
           "build": "0.9.1-1234-gabc",
@@ -497,7 +497,7 @@
       "value": {
         "versions": [
           "0.1",
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -513,7 +513,7 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -529,7 +529,7 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -547,7 +547,7 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -566,7 +566,7 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -585,7 +585,7 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -660,7 +660,7 @@
       "name": "hello with an empty tint id",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-client",
@@ -688,7 +688,7 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -703,7 +703,7 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -718,7 +718,7 @@
       "value": {
         "versions": [
           "0.1",
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -732,7 +732,7 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -751,7 +751,7 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -767,7 +767,7 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "bn-deno",
@@ -781,7 +781,7 @@
       "name": "hello result without schema",
       "def": "hello_result",
       "value": {
-        "version": "0.2",
+        "version": "0.3",
         "epoch": "epoch:e7f3",
         "engine": {
           "build": "0.9.1-1234-gabc",
@@ -805,7 +805,7 @@
       "name": "hello result without locale",
       "def": "hello_result",
       "value": {
-        "version": "0.2",
+        "version": "0.3",
         "epoch": "epoch:e7f3",
         "engine": {
           "build": "0.9.1-1234-gabc",
@@ -829,7 +829,7 @@
       "name": "hello result without engine_locale",
       "def": "hello_result",
       "value": {
-        "version": "0.2",
+        "version": "0.3",
         "epoch": "epoch:e7f3",
         "engine": {
           "build": "0.9.1-1234-gabc",
@@ -853,7 +853,7 @@
       "name": "hello result without role",
       "def": "hello_result",
       "value": {
-        "version": "0.2",
+        "version": "0.3",
         "epoch": "epoch:e7f3",
         "engine": {
           "build": "0.9.1-1234-gabc",
@@ -877,7 +877,7 @@
       "name": "hello result without the screen queue depth",
       "def": "hello_result",
       "value": {
-        "version": "0.2",
+        "version": "0.3",
         "epoch": "epoch:e7f3",
         "engine": {
           "build": "0.9.1-1234-gabc",

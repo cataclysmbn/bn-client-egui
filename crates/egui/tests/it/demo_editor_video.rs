@@ -6,8 +6,9 @@
 //!
 //! `BN_ENGINE=<engine> DEMO_DIR=<dir> cargo test --release -p bn-client-egui --test it demo_editor_video:: --
 //! --ignored --nocapture --test-threads=1`
+use crate::common::live::in_screen;
 use crate::live_editor::{H, run_until, start, wait_kind};
-use bn_client_egui::{GameModel, MenuModel};
+use bn_client_egui::GameModel;
 use eframe::egui;
 use egui_kittest::kittest::NodeT;
 use std::fmt::Write as _;
@@ -234,7 +235,7 @@ impl Rec {
             self.click("Leave without saving");
         }
         run_until(&mut self.h, "the main menu", 300, |h| {
-            h.state().model.menu().is_some() && !h.state().model.busy()
+            in_screen(&h.state().model) && !h.state().model.busy()
         });
         self.done();
     }

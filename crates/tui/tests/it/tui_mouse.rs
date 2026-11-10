@@ -60,24 +60,6 @@ fn avatar(t: &Terminal<TestBackend>) -> (u16, u16) {
         .unwrap()
 }
 
-fn open_menu(app: &mut TuiApp<EngineModel>, h: &ScriptHandle, actions: Value) {
-    for name in ["events_41_walk", "events_42_message"] {
-        h.push(fixture(name));
-    }
-    let mut menu = fixture("events_43_menu");
-    let change = &mut menu["params"]["events"][0]["changes"]["interaction"];
-    change["actions"] = actions;
-    let rows = (0..12)
-        .map(|i| {
-            json!({"id":format!("c:{i}"),"label":format!("entry {i}"),"description":"","denial":"",
-            "enabled":true,"selectable":true,"selected":i == 0,"columns":[]})
-        })
-        .collect::<Vec<_>>();
-    change["interaction"]["choices"] = json!(rows);
-    h.push(menu);
-    app.model.poll();
-}
-
 #[test]
 fn hovering_a_map_square_asks_for_its_native_description_and_the_status_line_shows_it() {
     let (mut app, h) = engine();
@@ -131,32 +113,6 @@ fn right_click_on_a_map_square_is_the_engines_context_click() {
     let ops = operations(&h);
     assert_eq!(ops[0]["kind"], "context");
     assert_eq!(ops[0]["pos"]["x"], want);
-}
-
-#[test]
-fn the_wheel_steps_an_engine_menu_by_scroll_actions() {
-    let (mut app, h) = engine();
-    render(&mut app);
-    let actions =
-        json!([{"id":"SCROLL_UP","name":"Scroll up"},{"id":"SCROLL_DOWN","name":"Scroll down"}]);
-    open_menu(&mut app, &h, actions);
-    app.handle_mouse(mouse(MouseEventKind::ScrollDown, 50, 12));
-    assert_eq!(
-        operations(&h),
-        [json!({"kind":"action","action_id":"SCROLL_DOWN"})]
-    );
-}
-
-#[test]
-fn the_wheel_in_a_menu_the_engine_does_not_scroll_sends_nothing_and_keeps_the_highlight() {
-    let (mut app, h) = engine();
-    render(&mut app);
-    open_menu(&mut app, &h, json!([]));
-    render(&mut app);
-    app.handle_mouse(mouse(MouseEventKind::ScrollDown, 50, 12));
-    app.handle_mouse(mouse(MouseEventKind::ScrollUp, 50, 12));
-    assert!(operations(&h).is_empty());
-    assert_eq!(app.selected_label().as_deref(), Some("entry 0"));
 }
 
 #[test]

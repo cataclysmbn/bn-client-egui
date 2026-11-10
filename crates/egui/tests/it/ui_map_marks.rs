@@ -47,7 +47,7 @@ fn editor(sequence: u64, marks: Value, over: &[Value]) -> Value {
         "boundary_id": format!("b:{sequence}"),
         "readiness": {"phase":"playing","game_ready":true,"accepts_interaction_commands":true,
             "accepts_registered_actions":true},
-        "actions": [], "interaction": null, "stack": stack}}}]}})
+        "actions": [], "stack": stack}}}]}})
 }
 
 /// The screen corner of the square `dx`, `dy` from the avatar, plus (`fx`, `fy`) of a square.

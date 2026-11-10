@@ -4,12 +4,14 @@
 //! `BN_ENGINE=<engine> BN_ROOT=<game root with gfx/Ultica_iso> SHOT_DIR=<dir> cargo test --release -p bn-client-egui
 //! --test it live_iso3d:: -- --ignored --nocapture`. `BN_ISO_GPU=1` draws on the machine's discrete GPU, else on the
 //! software rasteriser the snapshot tests use.
+use crate::common::live::in_screen;
 use crate::common::live::{choose, dismiss_popups, run_until, save};
+use bn_client_egui::interaction::on_map;
 use bn_client_egui::iso::pages::Pages;
 use bn_client_egui::iso::scene;
 use bn_client_egui::transport::game_root;
 use bn_client_egui::watchdog::Watchdog;
-use bn_client_egui::{App, EngineModel, GameModel, MenuModel};
+use bn_client_egui::{App, EngineModel, GameModel};
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -112,7 +114,7 @@ fn the_town_in_3d_from_every_side_and_what_a_frame_costs() {
     bn_client_egui::fonts::install(&h.ctx, &root);
 
     run_until(&mut h, "the main menu", 120, |h| {
-        h.state().model.menu().is_some()
+        in_screen(&h.state().model)
     });
     choose(&mut h, "menu:tab", "new_game");
     // BN_ISO_ENTRY picks another way to start, such as `new_game:play_now_default` for the evacuee's shelter.
@@ -120,7 +122,7 @@ fn the_town_in_3d_from_every_side_and_what_a_frame_costs() {
     choose(&mut h, "menu:entry", &entry);
     run_until(&mut h, "the map", 900, |h| h.state().model.size().x > 0);
     run_until(&mut h, "the settled game", 300, |h| {
-        h.state().model.menu().is_none() && !h.state().model.busy()
+        on_map(h.state().model.screens()) && !h.state().model.busy()
     });
     dismiss_popups(&mut h);
     run_until(&mut h, "quiet", 180, |h| !h.state().model.busy());
@@ -434,7 +436,7 @@ fn a_step_key_moves_the_avatar_the_way_it_points_on_the_screen_at_every_yaw() {
     choose(&mut h, "menu:entry", "new_game:play_now");
     run_until(&mut h, "the map", 900, |h| h.state().model.size().x > 0);
     run_until(&mut h, "the settled game", 300, |h| {
-        h.state().model.menu().is_none() && !h.state().model.busy()
+        on_map(h.state().model.screens()) && !h.state().model.busy()
     });
     dismiss_popups(&mut h);
     crate::common::live::safe_mode_off(&mut h);

@@ -1,8 +1,8 @@
 #![allow(dead_code)]
-use bn_client_core::protocol::{Component, InvokeArgs};
+use bn_client_core::protocol::{AffordanceRole, Component, InvokeArgs, Row};
 use bn_client_core::transport::{ScriptHandle, ScriptedTransport};
 use bn_client_core::watchdog::Watchdog;
-use bn_client_core::{EngineModel, GameModel};
+use bn_client_core::{EngineModel, GameModel, interaction};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -18,7 +18,7 @@ pub fn fixture(name: &str) -> Value {
 /// The screen `bn.panel.view` answers for `panel` (`character` or `inventory`), from the engine's examples.
 pub fn panel_view(panel: &str) -> Value {
     let path = format!(
-        "{}/tests/fixtures/0.2.examples/{panel}.json",
+        "{}/tests/fixtures/0.3.examples/{panel}.json",
         env!("CARGO_MANIFEST_DIR")
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();
@@ -76,8 +76,14 @@ pub fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&Engin
     while !done(model) {
         assert!(
             !watchdog.expired(model.received()),
-            "timed out waiting for {what}: {:?}",
-            model.messages()
+            "timed out waiting for {what}: {:?} {:?} {:?}",
+            model.messages(),
+            model.failure(),
+            model
+                .screens()
+                .iter()
+                .map(|s| (&s.screen_id, s.kind.as_deref(), s.affordances.len()))
+                .collect::<Vec<_>>()
         );
         model.poll();
         std::thread::sleep(Duration::from_millis(50));
@@ -147,4 +153,136 @@ pub fn main_menu_entry(model: &mut EngineModel, entry: &str) {
 pub fn start_tutorial(model: &mut EngineModel) {
     main_menu_tab(model, "new_game");
     main_menu_entry(model, "new_game:tutorial");
+}
+
+/// The rows the lists of the top screen hold, each with the id of its list.
+pub fn top_rows(model: &EngineModel) -> Vec<(String, Row)> {
+    let Some(root) = model.screens().last().and_then(|s| s.root.as_ref()) else {
+        return vec![];
+    };
+    root.nested()
+        .into_iter()
+        .filter_map(|c| match c {
+            Component::List(list) => Some(list),
+            _ => None,
+        })
+        .flat_map(|list| {
+            let rows = model.rows(list).into_iter().cloned();
+            rows.map(|row| (list.head.id.clone(), row))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// The text the top screen shows outside its lists.
+pub fn top_text(model: &EngineModel) -> String {
+    let Some(root) = model.screens().last().and_then(|s| s.root.as_ref()) else {
+        return String::new();
+    };
+    root.nested()
+        .into_iter()
+        .filter_map(|c| match c {
+            Component::Text(text) => Some(text.markup.shown()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The first row of the top screen whose label is `label`, else the first whose label contains it.
+pub fn row_labelled(model: &EngineModel, label: &str) -> Option<(String, Row)> {
+    let rows = top_rows(model);
+    let exact = rows.iter().position(|(_, r)| r.label.shown() == label);
+    let at = exact.or_else(|| {
+        rows.iter()
+            .position(|(_, r)| r.label.shown().contains(label))
+    })?;
+    rows.into_iter().nth(at)
+}
+
+/// Chooses the row labelled `label` once the top screen lists it, with its list's choose affordance.
+pub fn submit_label(model: &mut EngineModel, label: &str) {
+    wait_for(model, label, |m| {
+        !m.busy() && row_labelled(m, label).is_some()
+    });
+    let (list, row) = row_labelled(model, label).expect("listed");
+    let args = InvokeArgs {
+        row: Some(row.id.clone()),
+        ..Default::default()
+    };
+    model
+        .invoke_affordance(&format!("bn:choose:{list}"), args)
+        .unwrap_or_else(|e| panic!("{label}: {e:?}"));
+}
+
+/// Chooses the row labelled `label` and waits for the command to finish.
+pub fn choose_label(model: &mut EngineModel, label: &str) {
+    submit_label(model, label);
+    wait_for(model, &format!("{label} to finish"), |m| !m.busy());
+}
+
+/// Closes the screens over the map, as a player does, each by its way out.
+pub fn dismiss_popups(model: &mut EngineModel) {
+    for _ in 0..20 {
+        wait_for(model, "the previous command", |m| !m.busy());
+        if interaction::on_map(model.screens()) {
+            return;
+        }
+        let top = model.screens().last().map(|s| s.screen_id.clone());
+        let id = way_out(model).unwrap_or_else(|| panic!("{top:?} offers no way out"));
+        model
+            .invoke_affordance(&id, InvokeArgs::default())
+            .unwrap_or_else(|e| panic!("{id}: {e:?}"));
+        wait_for(model, "the pop-up closing", |m| !m.busy());
+        std::thread::sleep(Duration::from_millis(500));
+        model.poll();
+    }
+    panic!("a pop-up stays open: {:?}", model.screens().last());
+}
+
+/// Whether the top screen has a text field to type into.
+pub fn prompts(model: &EngineModel) -> bool {
+    form_submit(model).is_some()
+}
+
+fn form_submit(model: &EngineModel) -> Option<String> {
+    let root = model.screens().last()?.root.as_ref()?;
+    root.nested().into_iter().find_map(|c| match c {
+        Component::Form(form) => form.submit.clone(),
+        _ => None,
+    })
+}
+
+/// Types `text` into the top screen's text field and submits it.
+pub fn submit_text(model: &mut EngineModel, text: &str) {
+    wait_for(model, "the text field", |m| !m.busy() && prompts(m));
+    let id = form_submit(model).expect("a text field");
+    let args = InvokeArgs {
+        text: Some(text.into()),
+        ..Default::default()
+    };
+    model
+        .invoke_affordance(&id, args)
+        .unwrap_or_else(|e| panic!("{id}: {e:?}"));
+}
+
+/// The affordance a player closes the top screen with: its cancel, else its confirm, else a key nothing binds.
+pub fn way_out(model: &EngineModel) -> Option<String> {
+    let top = model.screens().last()?;
+    [
+        AffordanceRole::Cancel,
+        AffordanceRole::Confirm,
+        AffordanceRole::AnyKey,
+    ]
+    .into_iter()
+    .find_map(|role| interaction::with_role(top, role))
+    .map(|a| a.id.clone())
+}
+
+/// Closes a debug message the engine shows over the map, once no command is in flight.
+pub fn close_debug_message(model: &mut EngineModel) {
+    let debug = model.screens().last().and_then(|s| s.context.as_deref()) == Some("DEBUG_MSG");
+    if let Some(id) = way_out(model).filter(|_| debug && !model.busy()) {
+        let _ = model.invoke_affordance(&id, InvokeArgs::default());
+    }
 }

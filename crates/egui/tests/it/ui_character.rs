@@ -1,5 +1,5 @@
 //! The character sheet, the bionics list, the mutation list and the spell menu drawn from their components,
-//! from the engine's own examples (`crates/core/tests/fixtures/0.2.examples/character.json`): what the
+//! from the engine's own examples (`crates/core/tests/fixtures/0.3.examples/character.json`): what the
 //! screens show, and that a click on a tab or a row runs the affordance the engine named, with the row's id.
 use crate::common::fixture;
 use bn_client_egui::transport::{ScriptHandle, ScriptedTransport};
@@ -14,7 +14,7 @@ type H<'a> = Harness<'a, App<EngineModel>>;
 fn example(name: &str) -> Value {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../core/tests/fixtures/0.2.examples/character.json"
+        "/../core/tests/fixtures/0.3.examples/character.json"
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();
     all["valid"]

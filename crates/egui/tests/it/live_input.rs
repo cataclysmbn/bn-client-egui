@@ -1,6 +1,7 @@
 //! Needs a real engine build: `BN_ENGINE=/path/to/cataclysm-bn-tiles cargo test -p bn-client-egui --test it live_input:: -- --ignored --nocapture`
+use crate::common::live::{choices, in_screen, on_main_menu, says};
 use bn_client_egui::watchdog::Watchdog;
-use bn_client_egui::{App, EngineModel, GameModel, MenuModel};
+use bn_client_egui::{App, EngineModel, GameModel};
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -13,8 +14,8 @@ fn run_until(h: &mut H, what: &str, secs: u64, mut done: impl FnMut(&mut H) -> b
     while !done(h) {
         assert!(
             !watchdog.expired(h.state().model.received()),
-            "timed out waiting for {what}; menu: {:?}",
-            h.state().model.menu().map(|m| (m.context, m.message))
+            "timed out waiting for {what}; screen: {:?}",
+            h.state().model.screens().last().map(|s| &s.screen_id)
         );
         h.run_steps(1);
         std::thread::sleep(Duration::from_millis(50));
@@ -77,29 +78,20 @@ fn world_screen(h: &mut H) {
     let at = settled(h, "Custom Character").center();
     crate::common::double_click(h, at);
     run_until(h, "the world's mods", 60, |h| {
-        h.state()
-            .model
-            .menu()
-            .is_some_and(|m| m.context != "MAIN_MENU")
+        in_screen(&h.state().model) && !on_main_menu(&h.state().model)
     });
     settle(h);
 }
 
 fn snapshot(h: &H) -> String {
-    match h.state().model.menu() {
-        Some(m) => format!(
-            "context={} message={:?} focus={:?} field={:?} rows={:?}",
-            m.context,
-            m.message.chars().take(40).collect::<String>(),
-            m.focus,
-            m.field.as_ref().map(|f| f.value.clone()),
-            m.choices
-                .iter()
-                .take(3)
-                .map(|c| (c.label.clone(), c.selected, c.highlighted))
-                .collect::<Vec<_>>()
-        ),
-        None => "no menu".into(),
+    let rows = choices(&h.state().model).map(|(_, rows)| {
+        (rows.iter().take(3))
+            .map(|r| (r.label.shown(), r.selected))
+            .collect::<Vec<_>>()
+    });
+    match h.state().model.screens().last() {
+        Some(s) => format!("screen={} focus={:?} rows={rows:?}", s.screen_id, s.focus),
+        None => "no screen".into(),
     }
 }
 
@@ -113,10 +105,7 @@ fn settle(h: &mut H) {
 fn quit_popup(h: &mut H) {
     h.key_press(egui::Key::Escape);
     run_until(h, "the quit popup", 30, |h| {
-        h.state()
-            .model
-            .menu()
-            .is_some_and(|m| m.message.contains("Really quit"))
+        says(&h.state().model, "Really quit")
     });
     settle(h);
 }

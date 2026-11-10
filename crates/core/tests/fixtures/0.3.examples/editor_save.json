@@ -217,8 +217,7 @@
         "epoch": "epoch-3",
         "expect": {
           "revision": "2",
-          "boundary_id": "boundary:1",
-          "schema_id": "c1f368cbfdd7811a"
+          "boundary_id": "boundary:1"
         },
         "operation": {
           "kind": "choose",

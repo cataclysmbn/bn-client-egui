@@ -20,10 +20,10 @@ const check = flag === "--check";
 const source = new URL(
   `file://${await Deno.realPath(
     engine,
-  )}/docs/schema/engine-client/0.2.examples/`,
+  )}/docs/schema/engine-client/0.3.examples/`,
 );
 const target = new URL(
-  "../crates/core/tests/fixtures/0.2.examples/",
+  "../crates/core/tests/fixtures/0.3.examples/",
   import.meta.url,
 );
 
@@ -65,11 +65,11 @@ for (
 // The engine hashes the schema it was configured with and refuses a client that vendors another one, so the
 // schema and the hash the wire test pins move with the examples.
 const schemaSource = new URL(
-  "../0.2.schema.json",
+  "../0.3.schema.json",
   source,
 );
 const schemaTarget = new URL(
-  "../crates/core/schema/0.2.schema.json",
+  "../crates/core/schema/0.3.schema.json",
   import.meta.url,
 );
 const hashTest = new URL("../crates/core/tests/it/wire_02.rs", import.meta.url);
@@ -83,7 +83,7 @@ if (
   vendored === undefined || vendored.length !== schema.length ||
   vendored.some((byte, i) => byte !== schema[i])
 ) {
-  changed.push("0.2.schema.json");
+  changed.push("0.3.schema.json");
   if (!check) await Deno.writeFile(schemaTarget, schema);
 }
 const pinned = /protocol::SCHEMA_HASH, "sha256:[0-9a-f]{16}"/;

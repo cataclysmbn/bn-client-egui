@@ -1,7 +1,8 @@
 //! Needs a real engine build: `BN_ENGINE=/path/to/cataclysm-bn-tiles cargo test -p bn-client-core --test it live_messages:: -- --ignored --nocapture`
+use crate::common::dismiss_popups;
 use bn_client_core::transport::StdioTransport;
 use bn_client_core::watchdog::Watchdog;
-use bn_client_core::{EngineModel, GameModel, MenuModel};
+use bn_client_core::{EngineModel, GameModel};
 use std::time::Duration;
 
 fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineModel) -> bool) {
@@ -14,19 +15,6 @@ fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineMod
         );
         model.poll();
         std::thread::sleep(Duration::from_millis(50));
-    }
-}
-
-fn dismiss_popups(model: &mut EngineModel) {
-    while let Some(menu) = model.menu() {
-        let id = menu.choices.first().map(|c| c.id.clone());
-        match id {
-            Some(id) if !menu.can_cancel => model.choose(&id),
-            _ => model.cancel_menu(),
-        }
-        wait_for(model, "popup", |m| !m.busy());
-        std::thread::sleep(Duration::from_millis(500));
-        model.poll();
     }
 }
 

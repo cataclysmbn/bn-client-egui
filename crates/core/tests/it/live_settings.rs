@@ -5,7 +5,7 @@
 use bn_client_core::protocol::{AffordanceRole, Component, InvokeArgs, Row};
 use bn_client_core::transport::StdioTransport;
 use bn_client_core::watchdog::Watchdog;
-use bn_client_core::{EngineModel, GameModel, MenuChoice, MenuModel};
+use bn_client_core::{EngineModel, GameModel};
 use std::time::Duration;
 
 fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineModel) -> bool) {
@@ -14,7 +14,7 @@ fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineMod
         assert!(
             !watchdog.expired(model.received()),
             "timed out waiting for {what}: {:?}",
-            model.menu().map(|m| (m.context, m.title))
+            model.screens().last().map(|s| &s.context)
         );
         model.poll();
         std::thread::sleep(Duration::from_millis(50));
@@ -26,33 +26,24 @@ fn settled(model: &mut EngineModel, what: &str) {
     model.poll();
 }
 
-fn row(model: &EngineModel, id: &str) -> Option<MenuChoice> {
-    model.menu()?.choices.into_iter().find(|c| c.id == id)
-}
-
-fn choose(model: &mut EngineModel, id: &str) {
-    wait_for(model, id, |m| row(m, id).is_some());
-    settled(model, "the previous command");
-    model.choose(id);
-    settled(model, id);
-}
-
 /// A fresh engine on the main menu.
 fn start() -> EngineModel {
     let engine = std::env::var_os("BN_ENGINE").expect("set BN_ENGINE");
     let transport = StdioTransport::spawn_fresh(engine.as_ref()).expect("engine starts");
     let mut model = EngineModel::new(Box::new(transport));
     wait_for(&mut model, "subscription", |m| m.live());
-    // Startup prompts close with their only choice.
+    // Startup prompts close with their way out.
     while crate::common::main_menu_tabs(&model).is_empty() {
-        wait_for(&mut model, "a menu", |m| {
-            m.menu().is_some() || !crate::common::main_menu_tabs(m).is_empty()
+        wait_for(&mut model, "a screen", |m| {
+            crate::common::way_out(m).is_some() || !crate::common::main_menu_tabs(m).is_empty()
         });
         if !crate::common::main_menu_tabs(&model).is_empty() {
             break;
         }
-        let id = model.menu().unwrap().choices[0].id.clone();
-        choose(&mut model, &id);
+        settled(&mut model, "the previous command");
+        let id = crate::common::way_out(&model).unwrap();
+        model.invoke_affordance(&id, InvokeArgs::default()).unwrap();
+        settled(&mut model, &id);
     }
 
     model
@@ -114,12 +105,12 @@ fn cell(model: &EngineModel, list: &str, id: &str, key: &str) -> String {
 /// Leaves the top screen with its cancel action, answering the save question with its Yes.
 fn quit(model: &mut EngineModel) {
     invoke(model, "QUIT", None, None);
-    if crate::common::main_menu_tabs(model).is_empty() && model.menu().is_some() {
-        let yes = model
-            .menu()
-            .and_then(|m| m.choices.into_iter().find(|c| c.label == "Yes"))
-            .expect("save prompt");
-        choose(model, &yes.id);
+    wait_for(model, "the main menu or the save question", |m| {
+        !crate::common::main_menu_tabs(m).is_empty()
+            || crate::common::row_labelled(m, "Yes").is_some()
+    });
+    if crate::common::main_menu_tabs(model).is_empty() {
+        crate::common::choose_label(model, "Yes");
     }
     wait_for(model, "the main menu", |m| {
         !crate::common::main_menu_tabs(m).is_empty()
@@ -246,7 +237,10 @@ fn live_distraction_and_color_managers_are_driven_by_their_affordances_by_id() {
     invoke(&mut model, "colors:activate", Some(&second.id), None);
     assert_ne!(top_context(&model), "COLORS", "the color list is open");
     settled(&mut model, "the color list");
-    model.cancel_menu();
+    let close = crate::common::way_out(&model).expect("the color list closes");
+    model
+        .invoke_affordance(&close, InvokeArgs::default())
+        .unwrap();
     wait_for(&mut model, "the colors screen", |m| {
         top_context(m) == "COLORS"
     });

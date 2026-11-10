@@ -17,6 +17,22 @@ fn menu_window<'a>(settings: &std::path::Path, can_cancel: bool) -> (H<'a>, Scri
 }
 
 /// `menu_window` with the menu titled `title`.
+/// The fixture's pickup dialog titled `title` with `rows`, and its cancel where `can_cancel`.
+fn menu_event(title: &str, can_cancel: bool, rows: Value) -> Value {
+    let mut menu = fixture("events_43_menu");
+    let change = &mut menu["params"]["events"][0]["changes"]["interaction"];
+    let screen = &mut change["stack"][1];
+    screen["kind"] = "uilist".into();
+    screen["title"] = title.into();
+    let list = &mut screen["root"]["children"][1];
+    list["total"] = rows.as_array().unwrap().len().into();
+    list["rows"] = rows;
+    if !can_cancel {
+        screen["affordances"].as_array_mut().unwrap().pop();
+    }
+    menu
+}
+
 fn menu_window_titled<'a>(
     settings: &std::path::Path,
     can_cancel: bool,
@@ -31,20 +47,13 @@ fn menu_window_titled<'a>(
     for name in ["events_41_walk", "events_42_message"] {
         script.push(fixture(name));
     }
-    let mut menu = fixture("events_43_menu");
-    let change = &mut menu["params"]["events"][0]["changes"]["interaction"];
-    change["interaction"]["allow_cancel"] = can_cancel.into();
-    change["interaction"]["context"] = "UILIST".into();
-    change["interaction"]["title"] = title.into();
-    change["stack"] = json!([
-        {"screen_id": "screen:map", "kind": "map", "role": "map", "root": null, "affordances": []},
-        {"screen_id": "screen:9", "kind": "uilist", "role": "dialog", "root": null, "affordances": []}]);
-    change["interaction"]["choices"] = (0..30)
+    let rows = (0..30)
         .map(|i| {
             json!({"id":format!("c:{i}"),"label":format!("entry {i}"),"description":"","denial":"",
             "enabled":true,"selectable":true,"selected":i == 0,"columns":[]})
         })
         .collect::<Value>();
+    let menu = menu_event(title, can_cancel, rows);
     script.push(menu);
     h.run_steps(5);
     (h, script)
@@ -86,10 +95,8 @@ fn drag<S>(h: &mut Harness<S>, from: egui::Pos2, to: egui::Pos2) {
 
 /// The title bar the window offers, which egui lays over the window's top edge.
 fn title_bar(h: &H) -> egui::Rect {
-    let bar = h
-        .get_all_by_label("Pick up")
-        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::TitleBar);
-    bar.unwrap().rect()
+    h.get_by_role_and_label(egui::accesskit::Role::TitleBar, "Move window")
+        .rect()
 }
 
 /// The window as a whole.
@@ -99,10 +106,7 @@ fn window(h: &H) -> egui::Rect {
 
 /// The window titled `title` as a whole.
 fn window_titled(h: &H, title: &str) -> egui::Rect {
-    let dialog = h
-        .get_all_by_label(title)
-        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::Dialog);
-    dialog.unwrap().rect()
+    h.get_by_label(title).rect()
 }
 
 #[test]
@@ -211,7 +215,7 @@ fn a_window_the_engine_lets_cancel_has_a_close_button_that_cancels() {
     let cancels = script
         .sent()
         .iter()
-        .filter(|m| m["params"]["operation"]["kind"] == "cancel")
+        .filter(|m| m["params"]["operation"]["affordance_id"] == "bn:cancel")
         .count();
     assert_eq!(cancels, 1);
 }
@@ -225,7 +229,7 @@ fn a_window_the_engine_does_not_let_cancel_has_no_close_button() {
         script
             .sent()
             .iter()
-            .all(|m| m["params"]["operation"]["kind"] != "cancel")
+            .all(|m| m["params"]["operation"]["affordance_id"] != "bn:cancel")
     );
 }
 
@@ -257,7 +261,7 @@ fn inventory_window_as<'a>(
     edit: impl FnOnce(&mut Value),
 ) -> (H<'a>, ScriptHandle) {
     let path = format!(
-        "{}/../core/tests/fixtures/0.2.examples/inventory.json",
+        "{}/../core/tests/fixtures/0.3.examples/inventory.json",
         env!("CARGO_MANIFEST_DIR")
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();
@@ -283,7 +287,7 @@ fn inventory_window_as<'a>(
         "boundary_id": "b:60",
         "readiness": {"phase": "playing", "game_ready": true, "accepts_interaction_commands": true,
             "accepts_registered_actions": true},
-        "actions": [], "interaction": null, "stack": [map, screen]}}}]}}));
+        "actions": [], "stack": [map, screen]}}}]}}));
     h.run_steps(6);
     crate::common::settle_windows(&mut h);
     (h, script)
@@ -525,12 +529,9 @@ fn a_window_is_the_size_it_was_whatever_its_content_does_for_every_kind_of_windo
 fn a_menu_row_wider_than_the_window_does_not_widen_it() {
     let (mut h, script) = menu_window(&settings("rules-wide-row"), true);
     let before = window(&h);
-    let mut menu = fixture("events_43_menu");
-    let change = &mut menu["params"]["events"][0]["changes"]["interaction"];
-    change["interaction"]["title"] = "Pick up".into();
-    change["interaction"]["choices"] = json!([{"id": "c:0", "label": "wide ".repeat(300), "description": "",
+    let wide = json!([{"id": "c:0", "label": "wide ".repeat(300), "description": "",
         "denial": "", "enabled": true, "selectable": true, "selected": true, "columns": []}]);
-    script.push(menu);
+    script.push(menu_event("Pick up", true, wide));
     h.run_steps(6);
     assert_eq!(window(&h), before);
 }

@@ -94,14 +94,8 @@ fn events_apply_in_sequence_and_move_the_avatar() {
     assert!(r.take_lines().is_empty(), "log is drained once");
     assert_eq!(r.events(events("events_43_menu")), Outcome::Applied);
     assert_eq!(
-        r.boundary()
-            .unwrap()
-            .interaction
-            .as_ref()
-            .unwrap()
-            .choices
-            .len(),
-        2
+        r.boundary().unwrap().stack.last().unwrap().screen_id,
+        "screen:13"
     );
 }
 
@@ -268,7 +262,6 @@ fn an_event_boundary_without_actions_keeps_the_previous_actions() {
         boundary_id: id.into(),
         readiness: readiness.clone(),
         actions,
-        interaction: None,
         stack: vec![],
     };
     let next = boundary("boundary:next", None);
@@ -344,7 +337,7 @@ fn an_event_avatar_keeps_the_members_it_names_and_clears_the_others() {
     let examples: Value = serde_json::from_str(
         &std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/0.2.examples/world.json"
+            "/tests/fixtures/0.3.examples/world.json"
         ))
         .unwrap(),
     )

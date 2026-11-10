@@ -1,6 +1,8 @@
 //! Needs a real engine build: `BN_ENGINE=/path/to/cataclysm-bn-tiles cargo test -p bn-client-egui --test it live_generic:: -- --ignored --nocapture`
+use crate::common::live::in_screen;
+use bn_client_egui::interaction::on_map;
 use bn_client_egui::watchdog::Watchdog;
-use bn_client_egui::{App, EngineModel, GameModel, MenuModel};
+use bn_client_egui::{App, EngineModel, GameModel};
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -15,7 +17,7 @@ fn run_until(h: &mut H, what: &str, secs: u64, mut done: impl FnMut(&mut H) -> b
             !watchdog.expired(h.state().model.received()),
             "timed out waiting for {what}; {:?}; {:?}",
             h.state().model.command(),
-            h.state().model.menu()
+            h.state().model.screens().last().map(|s| &s.screen_id)
         );
         h.run_steps(1);
         std::thread::sleep(Duration::from_millis(50));
@@ -80,7 +82,7 @@ fn settle(h: &mut H, what: &str) {
 fn close_popups(h: &mut H) {
     let mut quiet = 0;
     while quiet < 10 {
-        if h.query_by_label("Yes").is_none() && h.state().model.menu().is_some() {
+        if h.query_by_label("Yes").is_none() && in_screen(&h.state().model) {
             h.key_press(egui::Key::Escape);
             quiet = 0;
         } else {
@@ -120,12 +122,12 @@ fn live_debug_menu_filters_to_tele_and_a_query_popup_declines() {
     settle(&mut h, "the prompt to close");
     h.key_press(egui::Key::Escape);
     run_until(&mut h, "the debug menu to close", 30, |h| {
-        h.state().model.menu().is_none() && !h.state().model.busy()
+        on_map(h.state().model.screens()) && !h.state().model.busy()
     });
 
     assert!(h.state_mut().model.invoke_action("save"));
     run_until(&mut h, "the query popup", 60, |h| {
-        if h.query_by_label("Yes").is_none() && h.state().model.menu().is_some() {
+        if h.query_by_label("Yes").is_none() && in_screen(&h.state().model) {
             h.key_press(egui::Key::Escape);
         }
         h.query_by_label("Yes").is_some()

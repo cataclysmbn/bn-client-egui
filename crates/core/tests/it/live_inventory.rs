@@ -1,8 +1,9 @@
 //! Needs a real engine build: `BN_ENGINE=/path/to/cataclysm-bn-tiles cargo test -p bn-client-core --test it live_inventory:: -- --ignored --test-threads=1`
+use crate::common::dismiss_popups;
 use bn_client_core::protocol::InvokeArgs;
 use bn_client_core::transport::StdioTransport;
 use bn_client_core::watchdog::Watchdog;
-use bn_client_core::{EngineModel, GameModel, MenuModel};
+use bn_client_core::{EngineModel, GameModel};
 use std::time::Duration;
 
 fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineModel) -> bool) {
@@ -15,20 +16,6 @@ fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineMod
         );
         model.poll();
         std::thread::sleep(Duration::from_millis(50));
-    }
-}
-
-/// The tutorial greets and teaches with pop-ups; each closes with its only choice.
-fn dismiss_popups(model: &mut EngineModel) {
-    while let Some(menu) = model.menu() {
-        let id = menu.choices.first().map(|c| c.id.clone());
-        match id {
-            Some(id) if !menu.can_cancel => model.choose(&id),
-            _ => model.cancel_menu(),
-        }
-        wait_for(model, "popup closing", |m| !m.busy());
-        std::thread::sleep(Duration::from_millis(500));
-        model.poll();
     }
 }
 
@@ -69,14 +56,9 @@ fn live_pick_up_a_chosen_ground_item_wield_it_and_drop_it() {
     // The tutorial avatar has no storage: the native pickup answers with its own wield offer.
     model.pick_up(&model.ground_ids()[0].clone());
     settle(&mut model);
-    let menu = model.menu().expect("the native capacity offer");
-    assert!(menu.message.contains("Not enough capacity"), "{menu:?}");
-    let wield = menu
-        .choices
-        .iter()
-        .find(|c| c.label.starts_with("Wield"))
-        .expect("wield offer");
-    model.choose(&wield.id.clone());
+    let offer = crate::common::top_text(&model);
+    assert!(offer.contains("Not enough capacity"), "{offer:?}");
+    crate::common::choose_label(&mut model, "Wield");
     settle(&mut model);
     dismiss_popups(&mut model);
     assert_eq!(model.inventory(), [format!("{item} (wielded)")]);
@@ -84,7 +66,7 @@ fn live_pick_up_a_chosen_ground_item_wield_it_and_drop_it() {
 
     model.drop_item(&model.inventory_ids()[0].clone());
     settle(&mut model);
-    println!("MENU {:?}", model.menu());
+    println!("SCREEN {:?}", model.screens().last());
     dismiss_popups(&mut model);
     println!("INV {:?} GROUND {:?}", model.inventory(), model.ground());
     assert!(model.inventory().is_empty());
@@ -123,7 +105,9 @@ fn live_advanced_inventory_is_a_screen_of_areas_and_two_panes_and_the_main_menu_
     });
     assert!(model.invoke_action("main_menu"));
     settle(&mut model);
-    let menu = model.menu().expect("the in-game main menu");
-    let options = menu.choices.iter().find(|c| c.action == "open_options");
-    assert_eq!(options.map(|c| c.label.as_str()), Some("Options"));
+    let options = crate::common::row_labelled(&model, "Options");
+    assert_eq!(
+        options.map(|(_, r)| r.label.shown()).as_deref(),
+        Some("Options")
+    );
 }

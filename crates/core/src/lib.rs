@@ -22,8 +22,7 @@ pub use engine_model::{ConnectOptions, EngineModel};
 pub use model::FakeModel;
 pub use model::{
     ActionEntry, Cell, CommandStatus, Effect, Failure, FailureKind, Follow, GameModel, Glow,
-    Health, Heard, Layer, Loading, LogLine, MapMark, Menu, MenuChoice, MenuModel, MenuPane,
-    Mutation, OVERMAP_LEVELS, OvermapWatch, PaneTotals, PanelWatch, Pellet, Pos, Rgb, Shape,
-    action_hint,
+    Health, Heard, Layer, Loading, LogLine, MapMark, Mutation, OVERMAP_LEVELS, OvermapWatch,
+    PanelWatch, Pellet, Pos, Rgb, Shape,
 };
 pub use protocol::MarkRole;

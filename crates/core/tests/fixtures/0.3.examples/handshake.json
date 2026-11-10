@@ -13,7 +13,7 @@
           "revision": "0"
         },
         "schema": {
-          "engine": "sha256:6268498c5db01940",
+          "engine": "sha256:90d179e4365959f2",
           "client": "sha256:0000000000000000"
         }
       }
@@ -23,13 +23,13 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "contract-gen",
           "version": "1"
         },
-        "schema": "sha256:6268498c5db01940",
+        "schema": "sha256:90d179e4365959f2",
         "capabilities": {
           "viewport": {
             "cols": 40,
@@ -42,7 +42,7 @@
       "name": "hello result of a 0.2 controller",
       "def": "hello_result",
       "value": {
-        "version": "0.2",
+        "version": "0.3",
         "epoch": "epoch-1",
         "engine": {
           "build": "build",
@@ -61,7 +61,7 @@
           "cells_per_query": 4096,
           "screen_queue": 8
         },
-        "schema": "sha256:6268498c5db01940",
+        "schema": "sha256:90d179e4365959f2",
         "locale": "en_US",
         "engine_locale": "en_US",
         "role": "controller"
@@ -176,20 +176,6 @@
               "keys": []
             }
           ],
-          "interaction": {
-            "schema_id": "screen:4964095150dbc415",
-            "context": "MAIN_MENU",
-            "kind": "custom",
-            "allow_cancel": false,
-            "allow_set_count": false,
-            "title": "",
-            "message": "   _________            __                   .__\n   \\_   ___ \\ _____   _/  |_ _____     ____  |  |   ___.__   ______  _____\n   /    \\  \\/ \\__  \\  \\   __\\\\__  \\  _/ ___\\ |  |  <   |  | /  ___/ /     \\\n   \\     \\____ / __ \\_ |  |   / __ \\_\\  \\___ |  |__ \\___  | \\___ \\ |  Y Y  \\\n    \\______  /(____  / |__|  (____  / \\___  >|____/ / ____|/____  >|__|_|  /\n           \\/      \\/             \\/      \\/        \\/          \\/       \\/\n           ____       _       _     _     _   _ _       _     _\n          |  _ \\     (_)     | |   | |   | \\ | (_)     | |   | |\n          | |_) |_ __ _  __ _| |__ | |_  |  \\| |_  __ _| |__ | |_ ___\n          |  _ <| '__| |/ _` | '_ \\| __| | . ` | |/ _` | '_ \\| __/ __|\n       ┌───────────────────────────────┐ | |\\  | | (_| | | | | |_\\__ \\\n       │  Custom Character             │ |_| \\_|_|\\__, |_| |_|\\__|___/\n       │» Preset Character             │           __/ |\n       │  Random Character             │          |___/\n       │  Play Now!  (Default Scenario)│\n       │  Play Now!                    │\n       │  Tutorial                     │\n       │  Defence mode                 │\n       └───────────────────────────────┘\n ───Version: build───\n  [MOTD] [New Game] [Load] [World] [Editor] [Settings] [Help] [Credits] [Quit]\n           Select from one of previously created character templates.",
-            "choices": [],
-            "choice_total": 0,
-            "compat": {
-              "panes": []
-            }
-          },
           "stack": [
             {
               "screen_id": "screen:1",
@@ -602,20 +588,6 @@
             "keys": []
           }
         ],
-        "interaction": {
-          "schema_id": "screen:4964095150dbc415",
-          "context": "MAIN_MENU",
-          "kind": "custom",
-          "allow_cancel": false,
-          "allow_set_count": false,
-          "title": "",
-          "message": "   _________            __                   .__\n   \\_   ___ \\ _____   _/  |_ _____     ____  |  |   ___.__   ______  _____\n   /    \\  \\/ \\__  \\  \\   __\\\\__  \\  _/ ___\\ |  |  <   |  | /  ___/ /     \\\n   \\     \\____ / __ \\_ |  |   / __ \\_\\  \\___ |  |__ \\___  | \\___ \\ |  Y Y  \\\n    \\______  /(____  / |__|  (____  / \\___  >|____/ / ____|/____  >|__|_|  /\n           \\/      \\/             \\/      \\/        \\/          \\/       \\/\n           ____       _       _     _     _   _ _       _     _\n          |  _ \\     (_)     | |   | |   | \\ | (_)     | |   | |\n          | |_) |_ __ _  __ _| |__ | |_  |  \\| |_  __ _| |__ | |_ ___\n          |  _ <| '__| |/ _` | '_ \\| __| | . ` | |/ _` | '_ \\| __/ __|\n       ┌───────────────────────────────┐ | |\\  | | (_| | | | | |_\\__ \\\n       │  Custom Character             │ |_| \\_|_|\\__, |_| |_|\\__|___/\n       │» Preset Character             │           __/ |\n       │  Random Character             │          |___/\n       │  Play Now!  (Default Scenario)│\n       │  Play Now!                    │\n       │  Tutorial                     │\n       │  Defence mode                 │\n       └───────────────────────────────┘\n ───Version: build───\n  [MOTD] [New Game] [Load] [World] [Editor] [Settings] [Help] [Credits] [Quit]\n           Select from one of previously created character templates.",
-          "choices": [],
-          "choice_total": 0,
-          "compat": {
-            "panes": []
-          }
-        },
         "stack": [
           {
             "screen_id": "screen:1",
@@ -1271,7 +1243,7 @@
       "def": "hello_params",
       "value": {
         "versions": [
-          "0.2"
+          "0.3"
         ],
         "client": {
           "name": "contract-gen",
@@ -1290,7 +1262,7 @@
       "name": "0.2 hello result without the role",
       "def": "hello_result",
       "value": {
-        "version": "0.2",
+        "version": "0.3",
         "epoch": "epoch-1",
         "engine": {
           "build": "build",
@@ -1309,7 +1281,7 @@
           "cells_per_query": 4096,
           "screen_queue": 8
         },
-        "schema": "sha256:6268498c5db01940",
+        "schema": "sha256:90d179e4365959f2",
         "locale": "en_US",
         "engine_locale": "en_US"
       },

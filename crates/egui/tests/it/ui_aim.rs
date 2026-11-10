@@ -60,7 +60,7 @@ fn publish(script: &ScriptHandle, step: u64, screen: Value) {
         "boundary_id": "b:60",
         "readiness": {"phase": "playing", "game_ready": true, "accepts_interaction_commands": true,
             "accepts_registered_actions": true},
-        "actions": [], "interaction": null, "stack": [map, screen]}}}]}}),
+        "actions": [], "stack": [map, screen]}}}]}}),
     );
 }
 

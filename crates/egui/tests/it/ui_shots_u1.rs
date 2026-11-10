@@ -41,20 +41,16 @@ fn row(id: &str, label: &str, columns: Value) -> Value {
         "selected":false,"columns":columns})
 }
 
-fn open(h: &mut H, script: &ScriptHandle, context: &str, title: &str, rows: Vec<Value>) {
+fn open(h: &mut H, script: &ScriptHandle, title: &str, rows: Vec<Value>) {
     h.run_steps(3);
     script.push(fixture("events_41_walk"));
     script.push(fixture("events_42_message"));
     let mut menu = fixture("events_43_menu");
-    let change = &mut menu["params"]["events"][0]["changes"]["interaction"]["interaction"];
-    change["context"] = context.into();
-    change["title"] = title.into();
-    let menu_actions = json!([{"id":"SCROLL_UP","name":"Scroll up","keys":["PPAGE"]},
-        {"id":"SCROLL_DOWN","name":"Scroll down","keys":["NPAGE"]}]);
-    menu["params"]["events"][0]["changes"]["interaction"]["actions"] = menu_actions;
-    let change = &mut menu["params"]["events"][0]["changes"]["interaction"]["interaction"];
-    change["choice_total"] = rows.len().into();
-    change["choices"] = rows.into();
+    let screen = &mut menu["params"]["events"][0]["changes"]["interaction"]["stack"][1];
+    screen["title"] = title.into();
+    let list = &mut screen["root"]["children"][1];
+    list["total"] = rows.len().into();
+    list["rows"] = rows.into();
     script.push(menu);
     h.run_steps(5);
 }
@@ -120,42 +116,26 @@ fn rect(h: &H, role: egui::accesskit::Role, label: &str) -> egui::Rect {
 fn windows() {
     let file = crate::common::scratch("u1-shots").join("settings.json");
     let (mut h, script) = harness(&file);
-    open(&mut h, &script, "UILIST", "Debug", debug_rows());
+    open(&mut h, &script, "Debug", debug_rows());
     save(&mut h, "menu.png");
-    // The Cancel button while a wheel step is in flight: no reply to the engine's action ever comes.
-    let (mut w, script) = harness(&file);
-    let long = (0..40)
-        .map(|i| row(&format!("e:{i}"), &format!("Debug entry {i}"), json!([])))
-        .collect();
-    open(&mut w, &script, "UILIST", "Debug", long);
-    w.hover_at(egui::pos2(500.0, 300.0));
-    w.event(egui::Event::MouseWheel {
-        unit: egui::MouseWheelUnit::Line,
-        delta: egui::vec2(0.0, -1.0),
-        modifiers: egui::Modifiers::NONE,
-        phase: egui::TouchPhase::Move,
-    });
-    w.run_steps(2);
-    save(&mut w, "cancel-during-wheel.png");
-
     // Collapsed from the title bar's arrow.
     let (mut c, script) = harness(&file);
-    open(&mut c, &script, "UILIST", "Debug", debug_rows());
-    let dialog = rect(&c, egui::accesskit::Role::Dialog, "Debug");
-    let bar = rect(&c, egui::accesskit::Role::TitleBar, "Debug");
+    open(&mut c, &script, "Debug", debug_rows());
+    let dialog = c.get_by_label("Debug").rect();
+    let bar = rect(&c, egui::accesskit::Role::TitleBar, "Move window");
     click(&mut c, egui::pos2(dialog.left() + 14.0, bar.center().y));
     save(&mut c, "collapsed.png");
 
     // Dragged by its title and resized from its bottom edge.
     let (mut d, script) = harness(&file);
-    open(&mut d, &script, "UILIST", "Debug", debug_rows());
-    let bar = rect(&d, egui::accesskit::Role::TitleBar, "Debug");
+    open(&mut d, &script, "Debug", debug_rows());
+    let bar = rect(&d, egui::accesskit::Role::TitleBar, "Move window");
     drag(
         &mut d,
         bar.center(),
         bar.center() + egui::vec2(-120.0, 70.0),
     );
-    let dialog = rect(&d, egui::accesskit::Role::Dialog, "Debug");
+    let dialog = d.get_by_label("Debug").rect();
     let edge = egui::pos2(dialog.center().x, dialog.bottom() + 2.0);
     drag(&mut d, edge, edge + egui::vec2(0.0, -140.0));
     save(&mut d, "dragged-and-resized.png");
@@ -163,8 +143,8 @@ fn windows() {
     // Narrowed from its left edge.
     let narrow = crate::common::scratch("u1-shots-narrow").join("settings.json");
     let (mut n, script) = harness(&narrow);
-    open(&mut n, &script, "UILIST", "Debug", debug_rows());
-    let dialog = rect(&n, egui::accesskit::Role::Dialog, "Debug");
+    open(&mut n, &script, "Debug", debug_rows());
+    let dialog = n.get_by_label("Debug").rect();
     let edge = egui::pos2(dialog.left() - 2.0, dialog.center().y);
     drag(&mut n, edge, edge + egui::vec2(250.0, 0.0));
     save(&mut n, "menu-narrowed.png");

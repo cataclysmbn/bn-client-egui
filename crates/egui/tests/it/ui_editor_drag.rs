@@ -20,7 +20,7 @@ pub(crate) fn editor(drag: Option<&str>) -> Value {
 pub(crate) fn editor_of(drag: Option<&str>, side: u32) -> Value {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../core/tests/fixtures/0.2.examples/editor.json"
+        "/../core/tests/fixtures/0.3.examples/editor.json"
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();
     let mut screen = all["valid"]
@@ -334,7 +334,7 @@ pub(crate) fn restack(script: &ScriptHandle, sequence: u64, stack: Vec<Value>) {
         "boundary_id": "b:60",
         "readiness": {"phase": "playing", "game_ready": true, "accepts_interaction_commands": true,
             "accepts_registered_actions": true},
-        "actions": [], "interaction": null, "stack": stack}}}]}}),
+        "actions": [], "stack": stack}}}]}}),
     );
 }
 

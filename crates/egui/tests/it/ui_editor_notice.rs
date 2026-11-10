@@ -60,7 +60,7 @@ fn interaction(stack: Value) -> Value {
         "boundary_id": "b:61",
         "readiness": {"phase": "playing", "game_ready": true, "accepts_interaction_commands": true,
             "accepts_registered_actions": true},
-        "actions": [], "interaction": null, "stack": stack}}}]}})
+        "actions": [], "stack": stack}}}]}})
 }
 
 fn shown<'a>(

@@ -3,7 +3,7 @@
   "jsonrpc": "2.0",
   "id": 1,
   "result": {
-   "version": "0.2",
+   "version": "0.3",
    "epoch": "e7f3",
    "engine": {
     "build": "0.9.1-1234-gabc",
@@ -57,26 +57,44 @@
     "actions": [
      {
       "id": "RIGHT",
-      "name": "Move right"
-     , "keys": ["RIGHT","l"]},
+      "name": "Move right",
+      "keys": [
+       "RIGHT",
+       "l"
+      ]
+     },
      {
       "id": "LEFT",
-      "name": "Move left"
-     , "keys": ["LEFT","h"]},
+      "name": "Move left",
+      "keys": [
+       "LEFT",
+       "h"
+      ]
+     },
      {
       "id": "UP",
-      "name": "Move up"
-     , "keys": ["UP","k"]},
+      "name": "Move up",
+      "keys": [
+       "UP",
+       "k"
+      ]
+     },
      {
       "id": "DOWN",
-      "name": "Move down"
-     , "keys": ["DOWN","j"]},
+      "name": "Move down",
+      "keys": [
+       "DOWN",
+       "j"
+      ]
+     },
      {
       "id": "pickup",
-      "name": "Pick up"
-     , "keys": ["g"]}
+      "name": "Pick up",
+      "keys": [
+       "g"
+      ]
+     }
     ],
-    "interaction": null,
     "stack": [
      {
       "screen_id": "screen:map:e7f3",
@@ -85,11 +103,22 @@
       "root": {
        "id": "map:world",
        "kind": "map",
-       "affordances": ["bn:travel", "bn:context"],
+       "affordances": [
+        "bn:travel",
+        "bn:context"
+       ],
        "mode": "world",
        "item_lists": [
-        {"id": "avatar.ground", "label": "Ground", "verb": "Pick up"},
-        {"id": "avatar.inventory", "label": "Inventory", "verb": "Drop"}
+        {
+         "id": "avatar.ground",
+         "label": "Ground",
+         "verb": "Pick up"
+        },
+        {
+         "id": "avatar.inventory",
+         "label": "Inventory",
+         "verb": "Drop"
+        }
        ]
       },
       "affordances": []
@@ -105,11 +134,21 @@
      "z": 0
     },
     "name": "Ada",
-    "look": {"kind": "avatar", "id": "avatar", "glyph": "@", "color": "white"},
+    "look": {
+     "kind": "avatar",
+     "id": "avatar",
+     "glyph": "@",
+     "color": "white"
+    },
     "stats": [],
     "inventory": [
      {
-      "look": { "kind": "item", "id": "flashlight", "glyph": "/", "color": "white" },
+      "look": {
+       "kind": "item",
+       "id": "flashlight",
+       "glyph": "/",
+       "color": "white"
+      },
       "name": "flashlight",
       "label": "flashlight"
      }
@@ -750,11 +789,21 @@
         "z": 0
        },
        "name": "Ada",
-       "look": {"kind": "avatar", "id": "avatar", "glyph": "@", "color": "white"},
+       "look": {
+        "kind": "avatar",
+        "id": "avatar",
+        "glyph": "@",
+        "color": "white"
+       },
        "stats": [],
        "inventory": [
         {
-         "look": { "kind": "item", "id": "flashlight", "glyph": "/", "color": "white" },
+         "look": {
+          "kind": "item",
+          "id": "flashlight",
+          "glyph": "/",
+          "color": "white"
+         },
          "name": "flashlight",
          "label": "flashlight"
         }
@@ -805,57 +854,149 @@
        "actions": [
         {
          "id": "RIGHT",
-         "name": "Move right"
-        , "keys": ["RIGHT","l"]},
+         "name": "Move right",
+         "keys": [
+          "RIGHT",
+          "l"
+         ]
+        },
         {
          "id": "LEFT",
-         "name": "Move left"
-        , "keys": ["LEFT","h"]},
+         "name": "Move left",
+         "keys": [
+          "LEFT",
+          "h"
+         ]
+        },
         {
          "id": "UP",
-         "name": "Move up"
-        , "keys": ["UP","k"]},
+         "name": "Move up",
+         "keys": [
+          "UP",
+          "k"
+         ]
+        },
         {
          "id": "DOWN",
-         "name": "Move down"
-        , "keys": ["DOWN","j"]},
+         "name": "Move down",
+         "keys": [
+          "DOWN",
+          "j"
+         ]
+        },
         {
          "id": "pickup",
-         "name": "Pick up"
-        , "keys": ["g"]}
+         "name": "Pick up",
+         "keys": [
+          "g"
+         ]
+        }
        ],
-       "interaction": {
-        "schema_id": "s:pickup",
-        "kind": "choices",
-        "context": "pickup",
-        "title": "Pick up",
-        "message": "Choose an item",
-        "allow_cancel": true,
-        "choices": [
-         {
-          "id": "c:1",
-          "label": "combat knife",
-          "enabled": true,
-          "description": "",
-          "denial": "",
-          "selectable": true,
-          "selected": false,
-          "columns": []
+       "stack": [
+        {
+         "screen_id": "screen:map:e7f3",
+         "kind": "map",
+         "role": "map",
+         "root": {
+          "id": "map:world",
+          "kind": "map",
+          "affordances": [
+           "bn:travel",
+           "bn:context"
+          ],
+          "mode": "world",
+          "item_lists": [
+           {
+            "id": "avatar.ground",
+            "label": "Ground",
+            "verb": "Pick up"
+           },
+           {
+            "id": "avatar.inventory",
+            "label": "Inventory",
+            "verb": "Drop"
+           }
+          ]
          },
-         {
-          "id": "c:2",
-          "label": "tin can",
-          "enabled": false,
-          "denial": "Too heavy",
-          "description": "",
-          "selectable": false,
-          "selected": false,
-          "columns": []
-         }
-        ],
-        "choice_total": 2,
-        "allow_set_count": false
-       }
+         "affordances": []
+        },
+        {
+         "screen_id": "screen:13",
+         "kind": "pickup",
+         "role": "dialog",
+         "context": "pickup",
+         "root": {
+          "id": "split:root",
+          "kind": "split",
+          "relation": "peers",
+          "children": [
+           {
+            "id": "text:message",
+            "kind": "text",
+            "markup": "Choose an item",
+            "role": "prompt"
+           },
+           {
+            "id": "list:choices",
+            "kind": "list",
+            "affordances": [
+             "bn:choose:list:choices"
+            ],
+            "columns": [],
+            "rows": [
+             {
+              "id": "c:1",
+              "label": "combat knife",
+              "description": "",
+              "denial": "",
+              "enabled": true,
+              "selectable": true,
+              "selected": false,
+              "columns": []
+             },
+             {
+              "id": "c:2",
+              "label": "tin can",
+              "description": "",
+              "denial": "Too heavy",
+              "enabled": false,
+              "selectable": false,
+              "selected": false,
+              "columns": []
+             }
+            ],
+            "total": 2,
+            "selection": "single",
+            "activate": "bn:choose:list:choices"
+           }
+          ]
+         },
+         "affordances": [
+          {
+           "id": "bn:choose:list:choices",
+           "label": "Confirm Choice",
+           "keys": [],
+           "enabled": true,
+           "args": {
+            "row": {
+             "component_id": "list:choices"
+            }
+           },
+           "expect": "boundary"
+          },
+          {
+           "id": "bn:cancel",
+           "label": "Cancel menu",
+           "keys": [
+            "ESC"
+           ],
+           "enabled": true,
+           "role": "cancel",
+           "expect": "screen"
+          }
+         ]
+        }
+       ]
       }
      }
     }

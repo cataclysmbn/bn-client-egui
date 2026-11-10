@@ -2,10 +2,11 @@
 //! `BN_ENGINE=<engine> BN_SOUND_LOG=<file> cargo test -p bn-client-egui --test it live_sound:: -- --ignored --nocapture`.
 //! `BN_SOUND_PROFILE=<dir>` runs the engine on `<dir>/user` and `<dir>/config` (a sound pack in `<dir>/user/sound`)
 //! instead of a throwaway profile.
+use crate::common::live::in_screen;
 use bn_client_core::audio::SoundPack;
 use bn_client_egui::transport::{Profile, StdioTransport};
 use bn_client_egui::watchdog::Watchdog;
-use bn_client_egui::{App, EngineModel, GameModel, MenuModel};
+use bn_client_egui::{App, EngineModel, GameModel};
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -103,7 +104,7 @@ fn the_menu_and_walking_play_the_engines_sound_pack() {
     });
     // Lessons pop up on the way; the walk goes on past them.
     for step in 0..30 {
-        if h.state().model.menu().is_some() {
+        if in_screen(&h.state().model) {
             h.key_press(egui::Key::Enter);
         } else {
             h.key_press(match step % 2 {

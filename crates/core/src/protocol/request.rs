@@ -2,8 +2,8 @@
 
 use super::*;
 
-/// What a command is conditional on. The form follows the operation: an `invoke` carries the expectation its
-/// affordance's scope names, every other operation the 0.1 form.
+/// What a command is conditional on: the boundary and its revision, or for an `invoke` whose affordance's scope
+/// names it, the screen.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Expect {
@@ -11,7 +11,6 @@ pub enum Expect {
     Screen(ScreenExpect),
     /// Holds while the boundary and revision stand (`expect: boundary`).
     Boundary(BoundaryExpect),
-    Interaction(InteractionExpect),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,15 +24,6 @@ pub struct ScreenExpect {
 pub struct BoundaryExpect {
     pub boundary_id: String,
     pub revision: String,
-}
-
-/// The 0.1 expectation of the operations that are not an `invoke`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct InteractionExpect {
-    pub revision: String,
-    pub boundary_id: String,
-    pub schema_id: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -178,14 +168,14 @@ struct SubmitWire {
     operation: Operation,
 }
 
-/// An `invoke` carries a 0.2 expectation and every other operation the 0.1 one.
+/// Only an `invoke` may expect a screen.
 impl TryFrom<SubmitWire> for Submit {
     type Error = String;
 
     fn try_from(wire: SubmitWire) -> Result<Self, String> {
         let invoke = matches!(wire.operation, Operation::Invoke { .. });
-        let legacy = matches!(wire.expect, Expect::Interaction(_));
-        match invoke != legacy {
+        let screen = matches!(wire.expect, Expect::Screen(_));
+        match invoke || !screen {
             true => Ok(Self {
                 epoch: wire.epoch,
                 expect: wire.expect,
@@ -200,9 +190,8 @@ impl TryFrom<SubmitWire> for Submit {
 pub struct ChoicesParams {
     pub epoch: String,
     pub boundary_id: String,
-    /// 0.2: the list whose rows are asked for; absent asks for the 0.1 interaction's choices.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub component_id: Option<String>,
+    /// The list whose rows are asked for.
+    pub component_id: String,
     pub offset: u64,
     #[serde(deserialize_with = "page_limit")]
     pub limit: u64,
@@ -219,13 +208,6 @@ fn page_limit<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
 /// The most rows the engine sends for a page, and a page of a list holds.
 pub const PAGE_ROWS: u64 = 200;
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ChoicesResult {
-    pub boundary_id: String,
-    pub total: u64,
-    pub choices: Vec<Choice>,
-}
-
 /// The rows of a list past its first page.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RowsResult {
@@ -233,14 +215,6 @@ pub struct RowsResult {
     pub component_id: String,
     pub total: u64,
     pub rows: Vec<Row>,
-}
-
-/// The answer of `bn.interaction.choices`: rows of a named list in 0.2, the interaction's choices in 0.1.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum ChoicesReply {
-    Rows(RowsResult),
-    Choices(ChoicesResult),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

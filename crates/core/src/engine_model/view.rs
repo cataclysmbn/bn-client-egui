@@ -123,32 +123,3 @@ impl EngineModel {
         self.subscribe();
     }
 }
-
-/// What a target screen other than a shot says: the step of a zone's area (`message`), for the map
-/// editor the rows of the square under its cursor and the keys of its edit actions.
-pub(super) fn target_note(i: &protocol::Interaction) -> Option<String> {
-    i.target.as_ref()?;
-    let rows = |pane: &str| {
-        i.choices
-            .iter()
-            .filter(|c| c.pane_id.as_deref() == Some(pane))
-            .collect::<Vec<_>>()
-    };
-    let tile = rows("tile")
-        .iter()
-        .map(|c| format!("{} {}", c.label, markup::plain(&c.description)))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let keys = rows("actions")
-        .iter()
-        .filter(|c| !c.hotkey.as_deref().unwrap_or_default().is_empty())
-        .map(|c| format!("{} {}", c.hotkey.as_deref().unwrap_or_default(), c.label))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let note = [markup::plain(&i.message), tile, keys]
-        .into_iter()
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join(". ");
-    (!note.is_empty()).then(|| format!("{}: {note}", markup::plain(&i.title)))
-}

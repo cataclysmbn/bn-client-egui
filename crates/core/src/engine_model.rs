@@ -5,7 +5,6 @@ mod effects;
 mod items;
 mod log;
 mod map;
-mod menu;
 mod reads;
 mod responses;
 mod session;
@@ -36,7 +35,6 @@ use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use view::target_note;
 
 /// The map window asked for until the UI reports its own size.
 const VIEW: Pos = Pos { x: 40, y: 25 };
@@ -59,24 +57,12 @@ enum Pending {
     /// A hello that only changes whether the engine sends tile ids.
     Retile,
     Describe,
-    Choices,
     /// The rows of a list of the top screen, past its first page; the list is in `row_requests`.
     Rows,
     /// The squares of the client's map window.
     Overmap,
     /// The screen of a panel window.
     Panel(PanelKind),
-}
-
-/// The choices past the first page of the interaction with this boundary and schema.
-#[derive(Default)]
-struct Paged {
-    key: (String, String),
-    more: Vec<protocol::Choice>,
-    /// A page was asked for and has not arrived.
-    waiting: bool,
-    /// The engine refused a page; no more are asked for in this boundary.
-    closed: bool,
 }
 
 /// Starts the engine again on the same profile.
@@ -158,9 +144,8 @@ pub struct EngineModel {
     inventory_cells: Vec<Cell>,
     /// The engine's row id and item count of each `ground` row, for `Pickup`; empty id when it names none.
     ground_items: Vec<ItemRow>,
-    /// Pages of a long menu fetched after the first, for the interaction they belong to.
-    paged: Paged,
-    /// The same for the lists of the top screen, by component id, and which list each request asked for.
+    /// Pages of the long lists of the top screen fetched after the first, by component id, and which list each
+    /// request asked for.
     pages: Pages,
     row_requests: HashMap<u64, String>,
     /// The tile each running explosion is drawn with, from its `explosion.started`.
@@ -612,20 +597,8 @@ impl GameModel for EngineModel {
     }
 
     fn press(&mut self, key: &str) -> bool {
-        if let Some(id) = self.action_for(key) {
-            return self.invoke_action(&id);
-        }
-        // As in a native list, a key the menu binds to no action selects the enabled row showing it.
-        if let Some(row) = self.row_for(key) {
-            return !self.busy && self.submit(Operation::Choose { choice_id: row.id });
-        }
-        // A "press any key" screen has no key to bind: whatever is pressed takes the choice the engine names.
-        let any_key = self
-            .replica
-            .boundary()
-            .and_then(|b| b.interaction.as_ref())
-            .and_then(|i| i.any_key_choice_id.clone());
-        any_key.is_some_and(|choice_id| !self.busy && self.submit(Operation::Choose { choice_id }))
+        self.action_for(key)
+            .is_some_and(|id| self.invoke_action(&id))
     }
 
     fn colors(&self) -> &ColorMap {
@@ -690,7 +663,7 @@ impl GameModel for EngineModel {
         let params = protocol::ChoicesParams {
             epoch,
             boundary_id,
-            component_id: Some(page.component_id.clone()),
+            component_id: page.component_id.clone(),
             offset: page.offset,
             limit: page.limit,
         };
@@ -710,13 +683,7 @@ impl GameModel for EngineModel {
     }
 
     fn focus(&self) -> Option<Pos> {
-        let target = match self.cursor_map() {
-            Some(map) => map.target.clone()?,
-            None => {
-                let i = self.replica.boundary()?.interaction.as_ref()?;
-                i.target.clone()?
-            }
-        };
+        let target = self.cursor_map()?.target.clone()?;
         let at = serde_json::from_value::<WorldPos>(target["current"].clone()).ok()?;
         self.local(&at)
     }
@@ -752,9 +719,7 @@ impl GameModel for EngineModel {
     }
 
     fn aiming(&self) -> Option<String> {
-        let Some(map) = self.cursor_map() else {
-            return target_note(self.replica.boundary()?.interaction.as_ref()?);
-        };
+        let map = self.cursor_map()?;
         let lines = map
             .cursor_lines()
             .iter()
@@ -779,7 +744,7 @@ impl GameModel for EngineModel {
             .hovered
             .as_ref()
             .is_some_and(|h| h.pos == pos && h.revision == now.revision);
-        if asked || boundary.interaction.is_some() {
+        if asked || !interaction::on_map(&boundary.stack) {
             return;
         }
         self.ask_describe(pos);
@@ -799,7 +764,7 @@ impl GameModel for EngineModel {
         else {
             return Some(Vec::new());
         };
-        if boundary.interaction.is_some() {
+        if !interaction::on_map(&boundary.stack) {
             return Some(Vec::new());
         }
         let h = self.hovered.as_ref()?;

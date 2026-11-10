@@ -2,8 +2,10 @@
 //! prints the frame scopes eframe recorded, present included.
 //!
 //! `BN_ENGINE=<engine> cargo run --release --features profile -p bn-client-egui --example present_probe`
+use bn_client_egui::interaction::{on_map, with_role};
+use bn_client_egui::protocol::{AffordanceRole, InvokeArgs};
 use bn_client_egui::transport::{Profile, StdioTransport, game_root};
-use bn_client_egui::{App, EngineModel, GameModel, MenuModel};
+use bn_client_egui::{App, EngineModel, GameModel};
 use eframe::egui;
 use std::time::{Duration, Instant};
 
@@ -42,19 +44,17 @@ impl Probe {
         (m.player().x + m.origin().x, m.player().y + m.origin().y)
     }
 
-    fn choose(&mut self, label: &str) -> bool {
-        let id = self.app.model.menu().and_then(|m| {
-            m.choices
-                .iter()
-                .find(|c| c.label.contains(label))
-                .map(|c| c.id.clone())
-        });
-        id.is_some_and(|id| {
-            !self.app.model.busy() && {
-                self.app.model.choose(&id);
-                true
-            }
-        })
+    /// Invokes the top screen's `affordance` on `row` once the engine is free; false until then.
+    fn choose(&mut self, affordance: &str, row: &str) -> bool {
+        let offered = (self.app.model.screens().last())
+            .is_some_and(|s| s.affordances.iter().any(|a| a.id == affordance));
+        let args = InvokeArgs {
+            row: Some(row.into()),
+            ..Default::default()
+        };
+        offered
+            && !self.app.model.busy()
+            && self.app.model.invoke_affordance(affordance, args).is_ok()
     }
 
     fn script(&mut self, ctx: &egui::Context) {
@@ -62,23 +62,30 @@ impl Probe {
         let square = self.square();
         match &mut self.phase {
             Phase::NewGame => {
-                if self.choose("New Game") {
+                if self.choose("menu:tab", "new_game") {
                     self.phase = Phase::Tutorial;
                 }
             }
             Phase::Tutorial => {
-                if self.choose("Tutorial") {
+                if self.choose("menu:entry", "new_game:tutorial") {
                     self.phase = Phase::Settle(Instant::now());
                 }
             }
             Phase::Settle(since) => {
-                let popup = self.app.model.menu();
-                if let Some(menu) = popup.filter(|_| !busy) {
-                    let id = menu.choices.first().map(|c| c.id.clone());
-                    match id {
-                        Some(id) if !menu.can_cancel => self.app.model.choose(&id),
-                        _ => self.app.model.cancel_menu(),
-                    }
+                let closer = (self.app.model.screens().last())
+                    .filter(|_| !busy && !on_map(self.app.model.screens()))
+                    .and_then(|s| {
+                        [
+                            AffordanceRole::Cancel,
+                            AffordanceRole::Confirm,
+                            AffordanceRole::AnyKey,
+                        ]
+                        .into_iter()
+                        .find_map(|role| with_role(s, role))
+                        .map(|a| a.id.clone())
+                    });
+                if let Some(id) = closer {
+                    let _ = (self.app.model).invoke_affordance(&id, InvokeArgs::default());
                     *since = Instant::now();
                 } else if self.app.model.size().x > 0
                     && !busy

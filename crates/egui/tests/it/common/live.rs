@@ -1,10 +1,12 @@
 //! What a test against a real engine (`BN_ENGINE`, and `BN_ROOT` when the game root is not beside it) does
 //! between its own steps: start the client over an English engine, wait for the engine, pick from its menus.
 use bn_client_egui::interaction::InvokeError;
+use bn_client_egui::interaction::{on_map, with_role};
 use bn_client_egui::protocol::InvokeArgs;
+use bn_client_egui::protocol::{AffordanceRole, Component, Row};
 use bn_client_egui::transport::{Profile, StdioTransport, game_root};
 use bn_client_egui::watchdog::Watchdog;
-use bn_client_egui::{App, EngineModel, GameModel, MenuModel};
+use bn_client_egui::{App, EngineModel, GameModel};
 use eframe::egui;
 use egui_kittest::Harness;
 use std::path::PathBuf;
@@ -128,7 +130,7 @@ pub fn run_until(h: &mut H, what: &str, secs: u64, mut done: impl FnMut(&H) -> b
             !watchdog.expired(h.state().model.received()),
             "timed out: {what}; {:?}; {:?}",
             h.state().model.command(),
-            h.state().model.menu()
+            h.state().model.screens().last().map(|s| &s.screen_id)
         );
         h.run_steps(1);
         std::thread::sleep(Duration::from_millis(30));
@@ -188,52 +190,98 @@ pub fn safe_mode_off(h: &mut H) {
     }
 }
 
-/// Chooses the entry of the menu on top labelled `label`, else the first whose label contains it, once the menu
-/// lists it: `East` is East, not North East.
+/// The list the top screen's `bn:choose:<list>` affordance picks from: that affordance's id and the list's rows.
+pub fn choices(model: &EngineModel) -> Option<(String, Vec<Row>)> {
+    let screen = model.screens().last()?;
+    let choose = screen
+        .affordances
+        .iter()
+        .find(|a| a.id.starts_with("bn:choose:"))?;
+    let id = choose.id.strip_prefix("bn:choose:")?;
+    let Component::List(list) = screen.root.as_ref()?.find(id)? else {
+        return None;
+    };
+    let rows = model.rows(list).into_iter().cloned().collect();
+    Some((choose.id.clone(), rows))
+}
+
+/// Whether the list on top has a row labelled `label`.
+pub fn has_choice(model: &EngineModel, label: &str) -> bool {
+    choices(model).is_some_and(|(_, rows)| rows.iter().any(|r| r.label.shown() == label))
+}
+
+/// Chooses the row of the list on top labelled `label`, else the first whose label contains it, once the list
+/// has it: `East` is East, not North East.
 pub fn pick(h: &mut H, label: &str) {
     let listed = |h: &H| {
-        h.state().model.menu().and_then(|m| {
-            let exact = m.choices.iter().position(|c| c.label == label);
-            let at = exact.or_else(|| m.choices.iter().position(|c| c.label.contains(label)))?;
-            m.choices.into_iter().nth(at)
-        })
+        let (affordance, rows) = choices(&h.state().model)?;
+        let exact = rows.iter().position(|r| r.label.shown() == label);
+        let at = exact.or_else(|| rows.iter().position(|r| r.label.shown().contains(label)))?;
+        Some((affordance, rows[at].id.clone()))
     };
     run_until(h, label, 120, |h| {
         !h.state().model.busy() && listed(h).is_some()
     });
-    let id = listed(h).expect("listed").id;
-    h.state_mut().model.choose(&id);
+    let (affordance, id) = listed(h).expect("listed");
+    choose(h, &affordance, &id);
     run_until(h, label, 120, |h| !h.state().model.busy());
     h.run_steps(3);
 }
 
-/// Closes the pop-ups on top: by their first choice where they cannot be cancelled.
+/// The affordance that closes the pop-up on top: its cancel, else its confirm, else its any-key affordance.
+pub fn closer(model: &EngineModel) -> Option<String> {
+    let screen = model.screens().last()?;
+    [
+        AffordanceRole::Cancel,
+        AffordanceRole::Confirm,
+        AffordanceRole::AnyKey,
+    ]
+    .into_iter()
+    .find_map(|role| with_role(screen, role))
+    .map(|a| a.id.clone())
+}
+
+/// Closes the pop-up on top through its `closer`.
+pub fn dismiss_popup(h: &mut H) {
+    let id = closer(&h.state().model).unwrap_or_else(|| {
+        panic!(
+            "a pop-up cannot be closed: {:?}",
+            h.state().model.screens().last()
+        )
+    });
+    run_until(h, "popup", 180, |h| !h.state().model.busy());
+    match (h.state_mut().model).invoke_affordance(&id, InvokeArgs::default()) {
+        Err(InvokeError::Busy) => h.run_steps(1),
+        sent => sent.unwrap_or_else(|e| panic!("{id}: {e:?}")),
+    }
+    run_until(h, "popup", 180, |h| !h.state().model.busy());
+    h.run_steps(3);
+}
+
+/// Closes the pop-ups on top until the map takes the input.
 pub fn dismiss_popups(h: &mut H) {
     for _ in 0..20 {
-        let Some(menu) = h.state().model.menu() else {
+        if on_map(h.state().model.screens()) {
             return;
-        };
-        match menu.choices.first().map(|c| c.id.clone()) {
-            Some(id) if !menu.can_cancel => h.state_mut().model.choose(&id),
-            _ => h.state_mut().model.cancel_menu(),
         }
-        run_until(h, "popup", 180, |h| !h.state().model.busy());
-        h.run_steps(3);
+        dismiss_popup(h);
     }
-    panic!("a pop-up stays open: {:?}", h.state().model.menu());
+    panic!(
+        "a pop-up stays open: {:?}",
+        h.state().model.screens().last()
+    );
 }
 
 /// The main menu's new game `entry`, played until the map shows and its pop-ups are closed.
 pub fn new_game(h: &mut H, entry: &str) {
     run_until(h, "the main menu", 120, |h| {
-        h.state().model.menu().is_some()
+        (h.state().model.screens().last())
+            .is_some_and(|s| s.affordances.iter().any(|a| a.id == "menu:entry"))
     });
     choose(h, "menu:tab", "new_game");
     choose(h, "menu:entry", entry);
     run_until(h, "the map", 900, |h| h.state().model.size().x > 0);
-    run_until(h, "the settled game", 300, |h| {
-        h.state().model.menu().is_none() && !h.state().model.busy()
-    });
+    run_until(h, "the settled game", 300, |h| !h.state().model.busy());
     dismiss_popups(h);
     settle(h);
 }
@@ -271,4 +319,64 @@ pub fn save_legible(h: &mut H, name: &str) {
     save(h, name);
     let faults = faults(h);
     assert!(faults.is_empty(), "{name}: {faults:?}");
+}
+
+/// Whether a screen other than the map takes the input: the engine has sent a stack and its top is no map.
+pub fn in_screen(model: &EngineModel) -> bool {
+    !model.screens().is_empty() && !on_map(model.screens())
+}
+
+/// Whether the screen on top is the main menu: it offers the `menu:entry` affordance.
+pub fn on_main_menu(model: &EngineModel) -> bool {
+    (model.screens().last()).is_some_and(|s| s.affordances.iter().any(|a| a.id == "menu:entry"))
+}
+
+/// Whether the screen on top says `text` anywhere in its components.
+pub fn says(model: &EngineModel, text: &str) -> bool {
+    (model.screens().last()).is_some_and(|s| serde_json::to_string(s).unwrap().contains(text))
+}
+
+/// The affordance of the screen on top that takes a typed text or a count, as a prompt asks for it.
+pub fn prompt(model: &EngineModel) -> Option<String> {
+    let args = |a: &&bn_client_egui::protocol::Affordance| {
+        (a.args.as_ref()).is_some_and(|s| s.text.is_some() || s.count.is_some())
+    };
+    let screen = model.screens().last()?;
+    screen.affordances.iter().find(args).map(|a| a.id.clone())
+}
+
+/// Answers the prompt on top with `text` (a count, where it asks for a number).
+pub fn fill(h: &mut H, text: &str) {
+    run_until(h, "the prompt", 60, |h| prompt(&h.state().model).is_some());
+    let id = prompt(&h.state().model).unwrap();
+    let counted = (h.state().model.screens().last())
+        .and_then(|s| s.affordances.iter().find(|a| a.id == id))
+        .is_some_and(|a| a.args.as_ref().is_some_and(|s| s.text.is_none()));
+    let args = match counted {
+        true => InvokeArgs {
+            count: Some(text.parse().expect("a count")),
+            ..Default::default()
+        },
+        false => InvokeArgs {
+            text: Some(text.into()),
+            ..Default::default()
+        },
+    };
+    run_until(h, text, 60, |h| !h.state().model.busy());
+    h.state_mut()
+        .model
+        .invoke_affordance(&id, args)
+        .unwrap_or_else(|e| panic!("{id} with {text}: {e:?}"));
+    run_until(h, text, 60, |h| !h.state().model.busy());
+    h.run_steps(3);
+}
+
+/// Closes the pop-up on top through its `closer`, without waiting for the engine; nothing when none is open.
+pub fn close_popup(h: &mut H) {
+    if let Some(id) = closer(&h.state().model).filter(|_| in_screen(&h.state().model)) {
+        let _ = h
+            .state_mut()
+            .model
+            .invoke_affordance(&id, InvokeArgs::default());
+    }
 }

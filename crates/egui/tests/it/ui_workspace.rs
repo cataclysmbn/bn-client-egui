@@ -758,7 +758,7 @@ fn an_action_on_a_square_of_the_canvas_is_no_button() {
 fn under_keybindings<'a>(size: egui::Vec2) -> (H<'a>, bn_client_egui::transport::ScriptHandle) {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../core/tests/fixtures/0.2.examples/keybindings.json"
+        "/../core/tests/fixtures/0.3.examples/keybindings.json"
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();
     let keys = all["valid"]

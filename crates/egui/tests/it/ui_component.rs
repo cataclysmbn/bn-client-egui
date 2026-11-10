@@ -1,5 +1,5 @@
 //! The screens of the 0.2 stack drawn from their components, from the engine's own examples
-//! (`crates/core/tests/fixtures/0.2.examples/`): one test per component kind, then the affordances and keys.
+//! (`crates/core/tests/fixtures/0.3.examples/`): one test per component kind, then the affordances and keys.
 use crate::common::fixture;
 use bn_client_egui::transport::{ScriptHandle, ScriptedTransport};
 use bn_client_egui::{App, Clock, ConnectOptions, EngineModel, GameModel};
@@ -13,7 +13,7 @@ type H<'a> = Harness<'a, App<EngineModel>>;
 /// The value of the example `name` in `file` of the vendored 0.2 examples.
 fn example(file: &str, name: &str) -> Value {
     let path = format!(
-        "{}/../core/tests/fixtures/0.2.examples/{file}",
+        "{}/../core/tests/fixtures/0.3.examples/{file}",
         env!("CARGO_MANIFEST_DIR")
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();
@@ -1017,7 +1017,7 @@ fn a_select_waiting_for_a_busy_engine_is_dropped_when_another_screen_opens_meanw
         "boundary_id": "b:61",
         "readiness": {"phase": "playing", "game_ready": true, "accepts_interaction_commands": true,
             "accepts_registered_actions": true},
-        "actions": [], "interaction": null, "stack": [other]}}}]}}));
+        "actions": [], "stack": [other]}}}]}}));
     let mut received = fixture("submit_result");
     received["id"] = go["id"].clone();
     script.push(received);

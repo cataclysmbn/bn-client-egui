@@ -1,4 +1,4 @@
-//! The 0.2 components in the terminal client, on the engine's own examples (`core/tests/fixtures/0.2.examples/`):
+//! The 0.2 components in the terminal client, on the engine's own examples (`core/tests/fixtures/0.3.examples/`):
 //! each component kind drawn, the screen's affordances, and the keys, which only the core turns into commands.
 use crate::common::fixture;
 use bn_client_core::colors::ColorMap;
@@ -17,7 +17,7 @@ const HEIGHT: u16 = 14;
 /// The value of the example called `name` in an examples file.
 fn example(file: &str, name: &str) -> Value {
     let path = format!(
-        "{}/../core/tests/fixtures/0.2.examples/{file}",
+        "{}/../core/tests/fixtures/0.3.examples/{file}",
         env!("CARGO_MANIFEST_DIR")
     );
     let all: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();

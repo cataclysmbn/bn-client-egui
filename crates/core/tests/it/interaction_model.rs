@@ -62,10 +62,10 @@ fn submits(h: &ScriptHandle) -> Vec<Value> {
 }
 
 #[test]
-fn the_hello_names_0_2_the_schema_and_what_the_client_can_do_the_schema_and_its_capabilities() {
+fn the_hello_names_0_3_the_schema_and_what_the_client_can_do_the_schema_and_its_capabilities() {
     let (_, h) = model(1, |t| t);
     let hello = &h.sent()[0]["params"];
-    assert_eq!(hello["versions"], json!(["0.2"]));
+    assert_eq!(hello["versions"], json!(["0.3"]));
     assert_eq!(hello["schema"], json!(protocol::SCHEMA_HASH));
     assert_eq!(hello["delivery"], json!({"credits": 256, "max_hz": 60}));
     assert_eq!(hello["viewport"], json!({"cols": 40, "rows": 25}));

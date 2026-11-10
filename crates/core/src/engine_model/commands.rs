@@ -6,7 +6,7 @@ use crate::keys;
 use crate::localise::tr;
 use crate::markup;
 use crate::model::Pos;
-use crate::model::{ActionEntry, CommandStatus, MenuChoice, MenuModel};
+use crate::model::{ActionEntry, CommandStatus};
 use crate::protocol::{self, Operation, WorldPos};
 
 impl EngineModel {
@@ -16,29 +16,33 @@ impl EngineModel {
         let Some((_, stale)) = &self.resend else {
             return;
         };
-        let Some(b) = self.replica.boundary().filter(|b| &b.boundary_id != stale) else {
+        if self
+            .replica
+            .boundary()
+            .is_none_or(|b| &b.boundary_id == stale)
+        {
             return;
-        };
-        let timed = b
-            .interaction
-            .as_ref()
-            .is_some_and(|i| i.refresh_ms.is_some());
+        }
+        let timed = self.timed();
         if let Some((operation, _)) = self.resend.take().filter(|_| timed) {
             self.submit(operation);
             self.sent = None;
         }
     }
 
+    /// Whether the screen on top redraws on its own, so its boundary moves while the player does nothing.
+    pub(super) fn timed(&self) -> bool {
+        self.replica
+            .stack()
+            .last()
+            .is_some_and(|s| s.refresh_ms.is_some())
+    }
+
     /// The action the game key runs. The engine names the keys of its active context, the player's rebinds
     /// included; the client knows none. A digit with no binding may be a numpad key (terminals and windows do
     /// not tell them apart).
     pub(super) fn action_for(&self, key: &str) -> Option<String> {
-        self.bound_action(key).or_else(|| {
-            self.row_for(key)
-                .is_none()
-                .then(|| self.numpad_action(key))
-                .flatten()
-        })
+        self.bound_action(key).or_else(|| self.numpad_action(key))
     }
 
     fn bound_action(&self, key: &str) -> Option<String> {
@@ -51,17 +55,9 @@ impl EngineModel {
         bound.map(|a| a.id.clone())
     }
 
-    /// The action of the numpad key a typed digit may have come from; a menu row showing the digit as its
-    /// hotkey wins, as in a native list.
+    /// The action of the numpad key a typed digit may have come from.
     fn numpad_action(&self, key: &str) -> Option<String> {
         keys::numpad(key).and_then(|k| self.bound_action(&k))
-    }
-
-    /// The enabled row of a menu without a text field that shows `key` as its hotkey.
-    pub(super) fn row_for(&self, key: &str) -> Option<MenuChoice> {
-        self.menu()
-            .filter(|m| m.field.is_none())
-            .and_then(|m| m.choices.into_iter().find(|c| c.enabled && c.hotkey == key))
     }
 
     pub(super) fn submit(&mut self, operation: Operation) -> bool {
@@ -100,16 +96,6 @@ impl EngineModel {
     fn describe(&self, operation: &Operation) -> CommandStatus {
         let boundary = self.replica.boundary();
         let (label, target) = match operation {
-            Operation::Choose { choice_id } => {
-                let choices = boundary
-                    .and_then(|b| b.interaction.as_ref())
-                    .map(|i| &i.choices);
-                let found = choices.and_then(|c| c.iter().find(|c| &c.id == choice_id));
-                (
-                    found.map(|c| markup::plain(&c.label)),
-                    Some(choice_id.clone()),
-                )
-            }
             Operation::Action { action_id } => {
                 let found = boundary.and_then(|b| b.actions.iter().find(|a| &a.id == action_id));
                 (
@@ -152,10 +138,9 @@ impl EngineModel {
         }
     }
 
-    /// Whether the engine waits for a command: no interaction (a menu, a prompt) holds the boundary.
+    /// Whether the engine waits for a command on the map: no screen holds the input.
     pub(super) fn free(&self) -> bool {
-        let boundary = self.replica.boundary();
-        boundary.is_some_and(|b| b.interaction.is_none())
+        interaction::on_map(self.replica.stack())
     }
 
     /// The world square of view square `at` while a command on it can be sent: none runs and the engine is free.

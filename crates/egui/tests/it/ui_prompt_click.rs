@@ -14,7 +14,7 @@ pub(crate) type H<'a> = Harness<'a, App<EngineModel>>;
 pub(crate) fn screens() -> Vec<(String, Value)> {
     let dir = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../core/tests/fixtures/0.2.examples"
+        "/../core/tests/fixtures/0.3.examples"
     );
     let mut found = vec![];
     for entry in std::fs::read_dir(dir).unwrap() {
@@ -44,7 +44,7 @@ pub(crate) fn push_screen(script: &ScriptHandle, sequence: u32, screen: Value) {
         "boundary_id": "b:60",
         "readiness": {"phase": "playing", "game_ready": true, "accepts_interaction_commands": true,
             "accepts_registered_actions": true},
-        "actions": [], "interaction": null, "stack": [map, screen]}}}]}}));
+        "actions": [], "stack": [map, screen]}}}]}}));
 }
 
 pub(crate) fn showing<'a>(screen: Value) -> (H<'a>, ScriptHandle) {

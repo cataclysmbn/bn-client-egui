@@ -32,7 +32,7 @@ fn resent(h: &mut H, script: &ScriptHandle, screen: &Value, n: u32) {
         "changes": {"interaction": {"boundary_id": format!("b:{}", 60 + n),
             "readiness": {"phase": "playing", "game_ready": true, "accepts_interaction_commands": true,
                 "accepts_registered_actions": true},
-            "actions": [], "interaction": null, "stack": [map, screen]}}}]}}));
+            "actions": [], "stack": [map, screen]}}}]}}));
     h.run_steps(8);
 }
 

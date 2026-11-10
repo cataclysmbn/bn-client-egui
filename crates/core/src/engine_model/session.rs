@@ -1,6 +1,6 @@
 //! Opening a session with the engine and taking in what it sends.
 
-use super::{DEFAULT_MAX_HZ, EngineModel, Paged, Pending, Respawn, STALL, VIEW};
+use super::{DEFAULT_MAX_HZ, EngineModel, Pending, Respawn, STALL, VIEW};
 use crate::clock::Clock;
 use crate::colors::ColorMap;
 use crate::interaction::Pages;
@@ -110,7 +110,6 @@ impl EngineModel {
             ground_cells: vec![],
             inventory_cells: vec![],
             ground_items: vec![],
-            paged: Paged::default(),
             pages: Pages::default(),
             row_requests: HashMap::new(),
             explosion_tiles: HashMap::new(),

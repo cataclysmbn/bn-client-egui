@@ -95,7 +95,6 @@ impl EngineModel {
             }
             Pending::Retile => self.retiled(result),
             Pending::Describe => self.described(result),
-            Pending::Choices => self.choices_page(result),
             Pending::Rows => self.rows_page(id, result),
             Pending::Overmap => self.overmap_read(result),
             Pending::Panel(panel) => self.panel_read(id, panel, result),
@@ -271,28 +270,14 @@ impl EngineModel {
         }
     }
 
-    /// A page of a long 0.1 menu, for the boundary it was asked in; a refused one closes paging for it.
-    fn choices_page(&mut self, result: Result<Value, RpcError>) {
-        self.paged.waiting = false;
-        let Ok(value) = result else {
-            self.paged.closed = true;
-            return;
-        };
-        if let Ok(page) = serde_json::from_value::<protocol::ChoicesResult>(value)
-            && self.paged.key.0 == page.boundary_id
-        {
-            self.paged.more.extend(page.choices);
-        }
-    }
-
     /// A page of a list of the top screen; a refused one closes that list for its boundary.
     fn rows_page(&mut self, id: u64, result: Result<Value, RpcError>) {
         let asked = self.row_requests.remove(&id);
         let reply = result
             .ok()
-            .and_then(|v| serde_json::from_value::<protocol::ChoicesReply>(v).ok());
+            .and_then(|v| serde_json::from_value::<protocol::RowsResult>(v).ok());
         match (reply, asked) {
-            (Some(protocol::ChoicesReply::Rows(page)), _) => self.pages.accept(page),
+            (Some(page), _) => self.pages.accept(page),
             (_, Some(component_id)) => self.pages.failed(&component_id),
             _ => {}
         }
@@ -301,11 +286,7 @@ impl EngineModel {
     /// Keeps a command rejected as `stale_boundary` for the next boundary: a timed screen redraws on its
     /// own, so a key sent as a tick lands is rejected though the player did nothing wrong.
     fn stale_resend(&mut self, reason: Option<&str>) -> bool {
-        let timed = self
-            .replica
-            .boundary()
-            .and_then(|b| b.interaction.as_ref())
-            .is_some_and(|i| i.refresh_ms.is_some());
+        let timed = self.timed();
         let sent = self.sent.take();
         let keep = reason.is_some_and(is_stale) && timed && sent.is_some();
         if keep {

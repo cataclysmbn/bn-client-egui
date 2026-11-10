@@ -15,14 +15,6 @@ impl<M: GameModel> App<M> {
         }
     }
 
-    /// The menu's controls, unless the palette sits on top of it and owns Tab.
-    pub(super) fn trapped_by_menu(&self) -> &[egui::Id] {
-        match self.palette {
-            Some(_) => &[],
-            None => &self.menu_ids,
-        }
-    }
-
     pub(super) fn palette(&mut self, ctx: &egui::Context) {
         let Some(mut query) = self.palette.take() else {
             // Closed since the last frame, by any route: the map takes focus back.

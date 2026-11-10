@@ -109,11 +109,11 @@ fn a_boundary_scoped_invoke_expects_the_boundary_and_revision() {
 }
 
 #[test]
-fn an_operation_that_is_not_an_invoke_keeps_the_0_1_expectation() {
+fn an_operation_that_is_not_an_invoke_expects_the_boundary_and_revision() {
     let sent = command(&aim_stack(), false, Operation::Cancel).unwrap();
     assert_eq!(
         sent["expect"],
-        json!({"revision": "31", "boundary_id": "boundary:7", "schema_id": null})
+        json!({"revision": "31", "boundary_id": "boundary:7"})
     );
 }
 
@@ -714,6 +714,7 @@ const CLIENT_OWNED: &[&str] = &[
     "crates/egui/src/app/sidebar.rs",
     "crates/egui/src/app/sounds.rs",
     "crates/tui/src/component.rs",
+    "crates/tui/src/lib.rs",
     "crates/tui/src/main.rs",
 ];
 

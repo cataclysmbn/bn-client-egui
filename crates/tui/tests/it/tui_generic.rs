@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 fn example(name: &str) -> Value {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../core/tests/fixtures/0.2.examples/generic.json"
+        "/../core/tests/fixtures/0.3.examples/generic.json"
     );
     let all: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     all["valid"]

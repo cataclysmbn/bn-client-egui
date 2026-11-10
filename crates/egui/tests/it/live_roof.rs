@@ -3,10 +3,12 @@
 //!
 //! `BN_ENGINE=<engine> SHOT_DIR=<dir> cargo test --release -p bn-client-egui --test it live_roof:: -- --ignored
 //! --nocapture`; `BN_ROOT` names the game root when it is not beside the engine.
+use crate::common::live::in_screen;
 use crate::common::live::{choose, dismiss_popups, pick, run_until, save, settle};
+use bn_client_egui::interaction::on_map;
 use bn_client_egui::protocol::Precipitation;
 use bn_client_egui::transport::game_root;
-use bn_client_egui::{App, EngineModel, GameModel, MenuModel};
+use bn_client_egui::{App, EngineModel, GameModel};
 use eframe::egui;
 use egui_kittest::Harness;
 
@@ -34,13 +36,13 @@ fn indoors_in_the_rain(size: egui::Vec2, name: &str, settings_json: &str) {
         .build_ui_state(|ui, app: &mut App<EngineModel>| app.show(ui), app);
     bn_client_egui::fonts::install(&h.ctx, &root);
     run_until(&mut h, "the main menu", 120, |h| {
-        h.state().model.menu().is_some()
+        in_screen(&h.state().model)
     });
     choose(&mut h, "menu:tab", "new_game");
     choose(&mut h, "menu:entry", "new_game:play_now_default");
     run_until(&mut h, "the map", 900, |h| h.state().model.size().x > 0);
     run_until(&mut h, "the settled game", 300, |h| {
-        h.state().model.menu().is_none() && !h.state().model.busy()
+        on_map(h.state().model.screens()) && !h.state().model.busy()
     });
     dismiss_popups(&mut h);
     settle(&mut h);

@@ -310,7 +310,6 @@ impl Replica {
                 boundary_id: next.boundary_id,
                 readiness: next.readiness,
                 actions: next.actions.unwrap_or(kept),
-                interaction: next.interaction,
                 stack: next.stack,
             });
         }
@@ -336,7 +335,7 @@ impl Replica {
         self.boundary.as_ref()
     }
 
-    /// The open screens, outermost first; empty while the boundary has only the `interaction`.
+    /// The open screens, outermost first; empty before the first boundary.
     pub fn stack(&self) -> &[Screen] {
         self.boundary.as_ref().map_or(&[], |b| &b.stack)
     }

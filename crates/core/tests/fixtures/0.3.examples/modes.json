@@ -53,8 +53,7 @@
         "epoch": "epoch-2",
         "expect": {
           "revision": "7",
-          "boundary_id": "boundary:1",
-          "schema_id": null
+          "boundary_id": "boundary:1"
         },
         "operation": {
           "kind": "set_mode",
@@ -115,8 +114,7 @@
         "epoch": "epoch-2",
         "expect": {
           "revision": "8",
-          "boundary_id": "boundary:2",
-          "schema_id": null
+          "boundary_id": "boundary:2"
         },
         "operation": {
           "kind": "set_mode",
@@ -177,8 +175,7 @@
         "epoch": "epoch-2",
         "expect": {
           "revision": "9",
-          "boundary_id": "boundary:3",
-          "schema_id": null
+          "boundary_id": "boundary:3"
         },
         "operation": {
           "kind": "set_mode",
@@ -239,8 +236,7 @@
         "epoch": "epoch-2",
         "expect": {
           "revision": "10",
-          "boundary_id": "boundary:4",
-          "schema_id": null
+          "boundary_id": "boundary:4"
         },
         "operation": {
           "kind": "set_mode",

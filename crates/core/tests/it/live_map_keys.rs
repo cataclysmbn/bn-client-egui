@@ -1,7 +1,8 @@
 //! Needs a real engine build: `BN_ENGINE=/path/to/cataclysm-bn-tiles cargo test -p bn-client-core --test it live_map_keys:: -- --ignored --nocapture`
+use crate::common::dismiss_popups;
 use bn_client_core::transport::StdioTransport;
 use bn_client_core::watchdog::Watchdog;
-use bn_client_core::{EngineModel, GameModel, MenuModel};
+use bn_client_core::{EngineModel, GameModel};
 use std::time::Duration;
 
 fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineModel) -> bool) {
@@ -20,19 +21,6 @@ fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineMod
         );
         model.poll();
         std::thread::sleep(Duration::from_millis(50));
-    }
-}
-
-fn dismiss_popups(model: &mut EngineModel) {
-    while let Some(menu) = model.menu() {
-        let id = menu.choices.first().map(|c| c.id.clone());
-        match id {
-            Some(id) if !menu.can_cancel => model.choose(&id),
-            _ => model.cancel_menu(),
-        }
-        wait_for(model, "popup", |m| !m.busy());
-        std::thread::sleep(Duration::from_millis(500));
-        model.poll();
     }
 }
 
@@ -67,8 +55,8 @@ fn live_engine_a_held_key_queues_its_moves_and_they_all_complete() {
     assert_eq!(sent, 6, "every repeat was accepted");
     assert!(
         end.1 - start.1 >= 5,
-        "{start:?} to {end:?}; menu {:?}; messages {:?}",
-        m.menu().map(|x| (x.context, x.message)),
+        "{start:?} to {end:?}; screen {:?}; messages {:?}",
+        m.screens().last(),
         m.messages()
     );
 }
@@ -81,6 +69,6 @@ fn live_engine_options_open_from_the_map_through_the_affordance() {
     assert!(m.actions().iter().any(|a| a.id == "open_options"));
     assert!(m.invoke_action("open_options"));
     wait_for(&mut m, "the options", |m| {
-        m.menu().is_some_and(|menu| menu.context == "OPTIONS")
+        m.screens().last().and_then(|s| s.context.as_deref()) == Some("OPTIONS")
     });
 }

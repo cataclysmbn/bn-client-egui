@@ -1,11 +1,11 @@
-//! The 0.2 types against the engine's own examples (`tests/fixtures/0.2.examples/`, copied verbatim).
+//! The 0.3 types against the contract examples (`tests/fixtures/0.3.examples/`).
 
 use bn_client_core::protocol::{self, Text};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 fn examples() -> Vec<(String, Value)> {
-    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/0.2.examples");
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/0.3.examples");
     let mut files = std::fs::read_dir(dir)
         .unwrap()
         .map(|entry| entry.unwrap().path())
@@ -50,7 +50,7 @@ fn by_def(def: &str, v: &Value) -> Result<Value, String> {
             round_trip::<CommandNotice>(v)
         }
         "choices_params" => round_trip::<ChoicesParams>(v),
-        "choices_result" => round_trip::<ChoicesReply>(v),
+        "choices_result" => round_trip::<RowsResult>(v),
         "world_cells_params" => round_trip::<WorldCellsParams>(v),
         "panel_params" => round_trip::<PanelParams>(v),
         "world_cells_result" => round_trip::<WorldCellsResult>(v),
@@ -97,7 +97,7 @@ fn without_empty_changes(v: &Value) -> Value {
 }
 
 #[test]
-fn every_02_example_round_trips_exactly() {
+fn every_example_round_trips_exactly() {
     let mut count = 0;
     for (file, doc) in examples() {
         for ex in doc["valid"].as_array().unwrap() {
@@ -157,7 +157,7 @@ const REJECTED: &[&str] = &[
 ];
 
 #[test]
-fn the_02_invalid_examples_the_types_can_reject_are_rejected() {
+fn the_invalid_examples_the_types_can_reject_are_rejected() {
     let mut rejected = vec![];
     for (_, doc) in examples() {
         for ex in doc["invalid"].as_array().into_iter().flatten() {
@@ -191,27 +191,10 @@ fn a_message_without_a_catalogue_shows_its_key_with_the_values_filled() {
 }
 
 #[test]
-fn a_boundary_without_a_stack_is_a_0_1_boundary() {
-    let boundary: protocol::Boundary = serde_json::from_value(json!({
-        "boundary_id": "b:1",
-        "readiness": {"phase": "waiting_for_input", "game_ready": true,
-            "accepts_interaction_commands": true, "accepts_registered_actions": true},
-        "actions": [], "interaction": null}))
-    .unwrap();
-    assert!(boundary.stack.is_empty());
-    assert!(
-        serde_json::to_value(&boundary)
-            .unwrap()
-            .get("stack")
-            .is_none()
-    );
-}
-
-#[test]
 fn the_schema_hash_is_the_vendored_schemas_sha256_prefix() {
     let bytes = std::fs::read(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/schema/0.2.schema.json"
+        "/schema/0.3.schema.json"
     ))
     .unwrap();
     let digest = Sha256::digest(bytes);
@@ -220,7 +203,7 @@ fn the_schema_hash_is_the_vendored_schemas_sha256_prefix() {
         .map(|b| format!("{b:02x}"))
         .collect::<String>();
     assert_eq!(protocol::SCHEMA_HASH, format!("sha256:{}", &hex[..16]));
-    assert_eq!(protocol::SCHEMA_HASH, "sha256:6268498c5db01940");
+    assert_eq!(protocol::SCHEMA_HASH, "sha256:90d179e4365959f2");
 }
 
 #[test]
@@ -246,7 +229,7 @@ fn an_invoke_is_refused_by_its_own_arguments_under_a_screen_expectation() {
 }
 
 #[test]
-fn a_hello_offers_only_0_2_and_names_the_schema_it_was_built_with() {
+fn a_hello_offers_only_0_3_and_names_the_schema_it_was_built_with() {
     let hello = serde_json::to_value(
         protocol::HelloParams::new("bn-client")
             .with_viewport(protocol::Viewport { cols: 40, rows: 25 })
@@ -254,7 +237,7 @@ fn a_hello_offers_only_0_2_and_names_the_schema_it_was_built_with() {
             .with_delivery(256, Some(60)),
     )
     .unwrap();
-    assert_eq!(hello["versions"], json!(["0.2"]));
+    assert_eq!(hello["versions"], json!(["0.3"]));
     assert_eq!(hello["schema"], json!(protocol::SCHEMA_HASH));
     assert_eq!(hello["viewport"], json!({"cols": 40, "rows": 25}));
     assert_eq!(hello["delivery"], json!({"credits": 256, "max_hz": 60}));

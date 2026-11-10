@@ -1,9 +1,10 @@
 //! Drives the terminal client's key handling against a real engine:
 //! `BN_ENGINE=... cargo test -p bn-client-tui --test it live_tui:: -- --ignored --nocapture`
+use bn_client_core::interaction::on_map;
 use bn_client_core::protocol::{Component, InvokeArgs, RowPick};
 use bn_client_core::transport::StdioTransport;
 use bn_client_core::watchdog::Watchdog;
-use bn_client_core::{EngineModel, GameModel, MenuModel};
+use bn_client_core::{EngineModel, GameModel};
 use bn_client_tui::TuiApp;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::time::Duration;
@@ -40,17 +41,16 @@ fn start_tutorial(app: &mut App) {
     let mut watchdog = Watchdog::new(Duration::from_secs(300), Duration::from_secs(900));
     loop {
         app.model.poll();
-        if app.model.size().x > 0 && app.model.menu().is_none() && !app.model.busy() {
+        if app.model.size().x > 0 && on_map(app.model.screens()) && !app.model.busy() {
             return;
         }
         assert!(
             !watchdog.expired(app.model.received()),
-            "timed out waiting for the tutorial map: menu {:?} command {:?}",
-            app.model.menu().map(|m| (m.context, m.title)),
+            "timed out waiting for the tutorial map: screen {:?} command {:?}",
+            app.model.screens().last().map(|s| &s.screen_id),
             app.model.command()
         );
-        if app.model.menu().is_some() && !app.model.busy() {
-            app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        if !app.model.busy() && crate::common::dismiss(&mut app.model) {
             std::thread::sleep(Duration::from_millis(500));
         }
         std::thread::sleep(Duration::from_millis(50));
@@ -100,8 +100,9 @@ fn live_tui_walks_with_arrows_then_plans_and_walks_a_route_by_clicking_a_square(
     // The tutorial's pop-ups can arrive a moment after the step; give them time before the next key.
     std::thread::sleep(Duration::from_secs(1));
     app.model.poll();
-    while app.model.menu().is_some() {
-        press(&mut app, KeyCode::Enter);
+    while crate::common::in_screen(&app.model) {
+        wait(&mut app, "idle", |a| !a.model.busy());
+        assert!(crate::common::dismiss(&mut app.model), "a pop-up closer");
         wait(&mut app, "idle", |a| !a.model.busy());
         std::thread::sleep(Duration::from_millis(700));
         app.model.poll();
@@ -145,9 +146,10 @@ fn settle(app: &mut App, what: &str, done: impl Fn(&App) -> bool) {
             !watchdog.expired(app.model.received()),
             "timed out waiting for {what}"
         );
-        let popup = app.model.menu().is_some_and(|m| m.context == "POPUP_WAIT");
+        let popup = (app.model.screens().last())
+            .is_some_and(|s| s.context.as_deref() == Some("POPUP_WAIT"));
         if popup && !app.model.busy() {
-            app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+            crate::common::dismiss(&mut app.model);
         }
         std::thread::sleep(Duration::from_millis(200));
     }

@@ -1,11 +1,12 @@
 //! The terminal client's mouse against a real engine, in a private profile with the CPU compute path:
 //! `TMPDIR=$HOME/scratch BN_ENGINE=... cargo test -p bn-client-tui --test it live_mouse:: -- --ignored`
+use bn_client_core::interaction::on_map;
 use bn_client_core::protocol::InvokeArgs;
 use bn_client_core::transport::StdioTransport;
 use bn_client_core::watchdog::Watchdog;
-use bn_client_core::{EngineModel, GameModel, MenuModel};
+use bn_client_core::{EngineModel, GameModel};
 use bn_client_tui::TuiApp;
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use std::time::Duration;
@@ -22,7 +23,7 @@ fn wait(app: &mut App, what: &str, done: impl Fn(&mut App) -> bool) {
         assert!(
             !watchdog.expired(app.model.received()),
             "timed out waiting for {what}: {:?}",
-            app.model.menu().map(|m| m.title)
+            app.model.screens().last().map(|s| &s.screen_id)
         );
         std::thread::sleep(Duration::from_millis(5));
     }
@@ -98,15 +99,15 @@ fn live_tui_mouse_ignores_the_wheel_in_the_main_menu_then_describes_and_right_cl
     let mut watchdog = Watchdog::new(Duration::from_secs(120), Duration::from_secs(240));
     loop {
         app.model.poll();
-        if app.model.size().x > 0 && app.model.menu().is_none() && !app.model.busy() {
+        if app.model.size().x > 0 && on_map(app.model.screens()) && !app.model.busy() {
             break;
         }
         assert!(
             !watchdog.expired(app.model.received()),
             "timed out waiting for the map"
         );
-        if app.model.menu().is_some() && !app.model.busy() {
-            app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        if !app.model.busy() {
+            crate::common::dismiss(&mut app.model);
         }
         std::thread::sleep(Duration::from_millis(200));
     }

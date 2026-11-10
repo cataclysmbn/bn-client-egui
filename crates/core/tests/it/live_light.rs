@@ -2,7 +2,7 @@
 //! Counts the squares of the tutorial's first view by the light level the engine publishes.
 use bn_client_core::transport::StdioTransport;
 use bn_client_core::watchdog::Watchdog;
-use bn_client_core::{EngineModel, GameModel, MenuModel, Pos};
+use bn_client_core::{EngineModel, GameModel, Pos};
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -14,12 +14,7 @@ fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineMod
             "timed out waiting for {what}"
         );
         model.poll();
-        if let Some(menu) = model.menu().filter(|m| m.context == "DEBUG_MSG")
-            && !model.busy()
-        {
-            let id = menu.choices.first().map(|c| c.id.clone());
-            id.iter().for_each(|id| model.choose(id));
-        }
+        crate::common::close_debug_message(model);
         std::thread::sleep(Duration::from_millis(20));
     }
 }

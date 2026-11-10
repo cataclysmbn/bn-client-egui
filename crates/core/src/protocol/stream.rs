@@ -26,9 +26,7 @@ pub struct Boundary {
     pub boundary_id: String,
     pub readiness: Readiness,
     pub actions: Vec<Action>,
-    pub interaction: Option<Interaction>,
-    /// The open screens, outermost first; the last takes the input. Empty while the boundary has only the `interaction`.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// The open screens, outermost first; the last takes the input. While it is the map, no screen holds the input.
     pub stack: Vec<Screen>,
 }
 
@@ -39,8 +37,6 @@ pub struct BoundaryChange {
     pub readiness: Readiness,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actions: Option<Vec<Action>>,
-    pub interaction: Option<Interaction>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stack: Vec<Screen>,
 }
 

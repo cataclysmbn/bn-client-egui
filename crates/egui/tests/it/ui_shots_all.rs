@@ -62,7 +62,7 @@ impl Example {
 fn examples() -> Vec<Example> {
     let dir = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../core/tests/fixtures/0.2.examples"
+        "/../core/tests/fixtures/0.3.examples"
     );
     let mut files = std::fs::read_dir(dir)
         .unwrap()
@@ -100,7 +100,7 @@ fn examples() -> Vec<Example> {
 fn classic_sidebar() -> Value {
     let world = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../core/tests/fixtures/0.2.examples/world.json"
+        "/../core/tests/fixtures/0.3.examples/world.json"
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(world).unwrap()).unwrap();
     let mut avatar = all["valid"]

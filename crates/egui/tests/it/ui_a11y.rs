@@ -1,7 +1,8 @@
 //! What a screen reader gets from the AccessKit tree: names, roles, selection and focus.
 use crate::common::{fixture, session};
+use bn_client_egui::interaction::on_map;
 use bn_client_egui::transport::ScriptHandle;
-use bn_client_egui::{App, EngineModel, MenuModel};
+use bn_client_egui::{App, EngineModel, GameModel};
 use eframe::egui::{self, accesskit};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -42,30 +43,6 @@ fn open_menu(h: &mut H, script: &ScriptHandle) {
     h.run_steps(3);
 }
 
-/// Replaces the open menu's choices with a main-menu-like tabbed list.
-fn open_tabbed_menu(h: &mut H, script: &ScriptHandle) {
-    h.run_steps(3);
-    for name in ["events_41_walk", "events_42_message"] {
-        script.push(fixture(name));
-    }
-    let mut menu = fixture("events_43_menu");
-    let row = |id: &str, label: &str, selected: bool, pane: Option<&str>| {
-        let mut c = json!({"id":id,"label":label,"description":"","denial":"","enabled":true,
-            "selectable":true,"selected":selected,"columns":[]});
-        if let Some(pane) = pane {
-            c["pane_id"] = pane.into();
-        }
-        c
-    };
-    menu["params"]["events"][0]["changes"]["interaction"]["interaction"]["choices"] = json!([
-        row("tab:new_game", "New Game", true, None),
-        row("tab:settings", "Settings", false, None),
-        row("new_game:tutorial", "Tutorial", false, Some("new_game")),
-    ]);
-    script.push(menu);
-    h.run_steps(3);
-}
-
 fn focused_label(h: &H) -> Option<String> {
     h.root()
         .children_recursive()
@@ -86,60 +63,6 @@ fn the_window_is_named_for_the_screen_reader() {
 }
 
 #[test]
-fn engine_menu_is_a_titled_dialog_whose_title_bar_is_named() {
-    let (mut h, script) = harness();
-    open_menu(&mut h, &script);
-    let mut roles: Vec<_> = h
-        .get_all_by_label("Pick up")
-        .map(|n| n.accesskit_node().role())
-        .collect();
-    roles.sort_by_key(|r| format!("{r:?}"));
-    assert!(roles.contains(&accesskit::Role::Dialog), "{roles:?}");
-    assert!(roles.contains(&accesskit::Role::TitleBar), "{roles:?}");
-    let unnamed: Vec<_> = h
-        .root()
-        .children_recursive()
-        .filter(|n| {
-            n.accesskit_node()
-                .data()
-                .supports_action(accesskit::Action::Focus)
-        })
-        .filter(|n| {
-            let k = n.accesskit_node();
-            k.label().is_none_or(|l| l.trim().is_empty())
-                && !(k.role() == accesskit::Role::Label && k.value().is_some())
-        })
-        .map(|n| format!("{:?}", n.accesskit_node().data()))
-        .collect();
-    assert!(unnamed.is_empty(), "unnamed focusable nodes: {unnamed:?}");
-}
-
-#[test]
-fn opening_a_menu_moves_focus_to_its_first_entry() {
-    let (mut h, script) = harness();
-    open_menu(&mut h, &script);
-    assert_eq!(focused_label(&h).as_deref(), Some("combat knife"));
-}
-
-#[test]
-fn opening_a_tabbed_menu_focuses_the_selected_tab() {
-    let (mut h, script) = harness();
-    open_tabbed_menu(&mut h, &script);
-    assert_eq!(focused_label(&h).as_deref(), Some("New Game"));
-}
-
-#[test]
-fn tabs_are_selectable_tabs_not_toggle_buttons() {
-    let (mut h, script) = harness();
-    open_tabbed_menu(&mut h, &script);
-    let (on, off) = (h.get_by_label("New Game"), h.get_by_label("Settings"));
-    assert_eq!(on.accesskit_node().role(), accesskit::Role::Tab);
-    assert_eq!(off.accesskit_node().role(), accesskit::Role::Tab);
-    assert_eq!(on.accesskit_node().is_selected(), Some(true));
-    assert_eq!(off.accesskit_node().is_selected(), Some(false));
-}
-
-#[test]
 fn palette_actions_are_menu_items_not_toggle_buttons() {
     let (mut h, _script) = harness();
     h.run_steps(3);
@@ -156,57 +79,11 @@ fn palette_actions_are_menu_items_not_toggle_buttons() {
     assert_eq!(action.accesskit_node().toggled(), None);
 }
 
-#[test]
-fn closing_the_menu_returns_focus_to_the_map() {
-    let (mut h, script) = harness();
-    open_menu(&mut h, &script);
-    let mut closed = fixture("events_43_menu");
-    let ev = &mut closed["params"]["events"][0];
-    ev["sequence"] = "44".into();
-    ev["revision"] = "34".into();
-    ev["changes"]["interaction"]["interaction"] = serde_json::Value::Null;
-    script.push(closed);
-    h.run_steps(4);
-    assert_eq!(focused_label(&h).as_deref(), Some("Map"));
-}
-
 fn map_description(h: &H) -> String {
     h.get_by_label("Map")
         .accesskit_node()
         .description()
         .unwrap_or_default()
-}
-
-#[test]
-fn the_dialog_message_is_its_description() {
-    let (mut h, script) = harness();
-    open_menu(&mut h, &script);
-    let described = h
-        .get_all_by_label("Pick up")
-        .find(|n| n.accesskit_node().role() == accesskit::Role::Dialog)
-        .and_then(|n| n.accesskit_node().description());
-    assert_eq!(described.as_deref(), Some("Choose an item"));
-}
-
-#[test]
-fn a_menu_opened_as_another_closes_still_takes_focus() {
-    let (mut h, script) = harness();
-    open_menu(&mut h, &script);
-    let mut closed = fixture("events_43_menu");
-    let ev = &mut closed["params"]["events"][0];
-    ev["sequence"] = "44".into();
-    ev["revision"] = "34".into();
-    ev["changes"]["interaction"]["interaction"] = serde_json::Value::Null;
-    let mut next = fixture("events_43_menu");
-    let ev = &mut next["params"]["events"][0];
-    ev["sequence"] = "45".into();
-    ev["revision"] = "35".into();
-    ev["changes"]["interaction"]["interaction"]["title"] = "Other".into();
-    script.push(closed);
-    h.run_steps(1);
-    script.push(next);
-    h.run_steps(4);
-    assert_eq!(focused_label(&h).as_deref(), Some("combat knife"));
 }
 
 #[test]
@@ -217,28 +94,6 @@ fn the_map_cursor_starts_on_the_player() {
     let (player, rest) = desc.split_once(". Cursor ").expect(&desc);
     let at = player.strip_prefix("Player at ").expect(&desc);
     assert!(rest.starts_with(at), "{desc}");
-}
-
-#[test]
-fn tab_and_shift_tab_stay_inside_an_open_menu() {
-    let (mut h, script) = harness();
-    open_menu(&mut h, &script);
-    let mut seen = vec![focused_label(&h)];
-    for _ in 0..3 {
-        h.key_press(egui::Key::Tab);
-        h.run_steps(3);
-        seen.push(focused_label(&h));
-    }
-    let entry = Some("combat knife".to_string());
-    let cancel = Some("Cancel".to_string());
-    // The disabled "tin can" is skipped; the cycle is knife, Cancel, knife, Cancel.
-    assert_eq!(seen, [entry.clone(), cancel.clone(), entry, cancel.clone()]);
-    h.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::Tab);
-    h.run_steps(3);
-    assert_eq!(focused_label(&h).as_deref(), Some("combat knife"));
-    h.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::Tab);
-    h.run_steps(3);
-    assert_eq!(focused_label(&h), cancel);
 }
 
 #[test]
@@ -337,8 +192,8 @@ fn a_live_announcement_is_not_drawn_as_a_second_copy_of_the_message() {
 #[test]
 fn stages_reached_within_one_frame_are_announced_together() {
     let (mut h, script) = harness();
-    open_menu(&mut h, &script);
-    h.get_by_label("combat knife").click();
+    h.run_steps(3);
+    h.event(egui::Event::Text("k".into()));
     h.run_steps(2);
     for (stage, words) in [("executing", "Under way."), ("completed", "Done.")] {
         script.push(json!({"jsonrpc":"2.0","method":"bn.command","params":{
@@ -347,7 +202,7 @@ fn stages_reached_within_one_frame_are_announced_together() {
     h.run_steps(1);
     let live = announced(&h);
     assert!(
-        live.iter().any(|v| v == "combat knife: Under way. Done."),
+        live.iter().any(|v| v == "Move up: Under way. Done."),
         "{live:?}"
     );
 }
@@ -408,7 +263,7 @@ fn escape_closes_only_the_palette_opened_over_a_menu() {
     h.run_steps(3);
     h.key_press(egui::Key::Escape);
     h.run_steps(4);
-    assert!(h.state().model.menu().is_some());
+    assert!(!on_map(h.state().model.screens()));
     assert!(
         script
             .sent()

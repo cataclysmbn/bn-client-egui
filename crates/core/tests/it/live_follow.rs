@@ -1,8 +1,9 @@
 //! Needs a real engine build: `BN_ENGINE=... cargo test -p bn-client-core --test it live_follow:: -- --ignored --nocapture`
 //! Walks ten steps each way on the tutorial map and prints where the player is in the view.
+use crate::common::dismiss_popups;
 use bn_client_core::transport::StdioTransport;
 use bn_client_core::watchdog::Watchdog;
-use bn_client_core::{EngineModel, GameModel, MenuModel, Pos};
+use bn_client_core::{EngineModel, GameModel, Pos};
 use std::time::Duration;
 
 fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineModel) -> bool) {
@@ -13,26 +14,8 @@ fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineMod
             "timed out waiting for {what}"
         );
         model.poll();
-        if let Some(menu) = model.menu().filter(|m| m.context == "DEBUG_MSG")
-            && !model.busy()
-        {
-            let id = menu.choices.first().map(|c| c.id.clone());
-            id.iter().for_each(|id| model.choose(id));
-        }
+        crate::common::close_debug_message(model);
         std::thread::sleep(Duration::from_millis(20));
-    }
-}
-
-fn dismiss_popups(model: &mut EngineModel) {
-    while let Some(menu) = model.menu() {
-        let id = menu.choices.first().map(|c| c.id.clone());
-        match id {
-            Some(id) if !menu.can_cancel => model.choose(&id),
-            _ => model.cancel_menu(),
-        }
-        wait_for(model, "popup", |m| !m.busy());
-        std::thread::sleep(Duration::from_millis(500));
-        model.poll();
     }
 }
 

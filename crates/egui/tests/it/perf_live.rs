@@ -3,11 +3,13 @@
 //! `BN_ENGINE=<engine> BN_PERF_SCENARIO=tutorial|town BN_PERF_TILES=0|1 cargo test --release -p bn-client-egui --test it perf_live:: -- --ignored --nocapture`
 //! With `--features profile` the scope timings of all frames (egui's own included) are listed too.
 //! Measures the CPU time of one frame (UI pass, tessellation, accessibility tree); GPU work is not included.
+use crate::common::live::in_screen;
 use bn_client_egui::interaction::InvokeError;
+use bn_client_egui::interaction::on_map;
 use bn_client_egui::protocol::InvokeArgs;
 use bn_client_egui::transport::game_root;
 use bn_client_egui::watchdog::Watchdog;
-use bn_client_egui::{App, EngineModel, GameModel, MenuModel};
+use bn_client_egui::{App, EngineModel, GameModel};
 use cpu_time::{ProcessTime, ThreadTime};
 use eframe::egui;
 use egui_kittest::Harness;
@@ -133,7 +135,7 @@ fn run(
             !watchdog.expired(h.state().model.received()),
             "timed out: {what}; {:?}; {:?}; busy {}; {:?}",
             h.state().model.command(),
-            h.state().model.menu().map(|m| m.title),
+            h.state().model.screens().last().map(|s| &s.screen_id),
             h.state().model.busy(),
             h.state()
                 .model
@@ -183,14 +185,14 @@ fn choose(h: &mut H, clock: &Clockwork, affordance: &str, row: &str) -> Frames {
     }
 }
 
-/// The tutorial teaches with pop-ups; each closes with its only choice.
+/// The tutorial teaches with pop-ups; each closes by its cancel, else its confirm.
 fn dismiss_popups(h: &mut H, clock: &Clockwork) {
-    while let Some(menu) = h.state().model.menu() {
-        let id = menu.choices.first().map(|c| c.id.clone());
-        match id {
-            Some(id) if !menu.can_cancel => h.state_mut().model.choose(&id),
-            _ => h.state_mut().model.cancel_menu(),
-        }
+    while in_screen(&h.state().model) {
+        let id = crate::common::live::closer(&h.state().model).expect("a pop-up closer");
+        let _ = h
+            .state_mut()
+            .model
+            .invoke_affordance(&id, InvokeArgs::default());
         run(h, clock, 180, "popup", |h| !h.state().model.busy());
         let _ = run_for(h, clock, 1);
     }
@@ -266,7 +268,7 @@ fn frame_cost_idle_and_while_stepping() {
     // Pop-ups and the tileset arriving: costs of their own, reported apart from the steady state.
     warmup.merge(run(&mut h, &clock, 300, "the settled game", |h| {
         let app = h.state();
-        app.model.menu().is_none() && !app.model.busy() && !app.display().loading()
+        on_map(app.model.screens()) && !app.model.busy() && !app.display().loading()
     }));
     let secs = started.elapsed().as_secs_f64();
     println!(
@@ -303,7 +305,7 @@ fn frame_cost_idle_and_while_stepping() {
         assert!(
             attempt < 60,
             "the avatar never moved: menu {:?}, native log {:?}",
-            h.state().model.menu().map(|m| m.title),
+            h.state().model.screens().last().map(|s| &s.screen_id),
             h.state()
                 .model
                 .native_log()

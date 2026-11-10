@@ -312,8 +312,7 @@
         "epoch": "epoch:e7f3",
         "expect": {
           "revision": "31",
-          "boundary_id": "boundary:90",
-          "schema_id": "schema:ab"
+          "boundary_id": "boundary:90"
         },
         "operation": {
           "kind": "choose",
@@ -350,8 +349,7 @@
       "value": {
         "expect": {
           "revision": "31",
-          "boundary_id": "boundary:90",
-          "schema_id": null
+          "boundary_id": "boundary:90"
         },
         "operation": {
           "kind": "invoke",
@@ -366,8 +364,7 @@
         "epoch": "epoch:e7f3",
         "expect": {
           "revision": "31",
-          "boundary_id": "boundary:90",
-          "schema_id": "schema:ab"
+          "boundary_id": "boundary:90"
         },
         "operation": {
           "kind": "invoke",
@@ -383,8 +380,7 @@
         "epoch": "epoch:e7f3",
         "expect": {
           "revision": "31",
-          "boundary_id": "boundary:90",
-          "schema_id": null
+          "boundary_id": "boundary:90"
         },
         "operation": {
           "kind": "invoke",
@@ -409,8 +405,7 @@
         "epoch": "epoch:e7f3",
         "expect": {
           "revision": "31",
-          "boundary_id": "boundary:90",
-          "schema_id": "schema:ab"
+          "boundary_id": "boundary:90"
         },
         "operation": {
           "kind": "invoke",
@@ -429,8 +424,7 @@
         "epoch": "epoch:e7f3",
         "expect": {
           "revision": "31",
-          "boundary_id": "boundary:90",
-          "schema_id": "interaction:aim"
+          "boundary_id": "boundary:90"
         },
         "operation": {
           "kind": "invoke",
@@ -450,8 +444,7 @@
         "epoch": "epoch:e7f3",
         "expect": {
           "revision": "31",
-          "boundary_id": "boundary:90",
-          "schema_id": "interaction:aim"
+          "boundary_id": "boundary:90"
         },
         "operation": {
           "kind": "invoke",

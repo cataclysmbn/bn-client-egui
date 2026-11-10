@@ -3,10 +3,13 @@
 //!
 //! `BN_ENGINE=<engine> SHOT_DIR=<dir> cargo test --release -p bn-client-egui --test it live_editor_walk:: --
 //! --ignored --nocapture`
+use crate::common::live::in_screen;
 use crate::common::live::settle;
 use crate::live_editor::{H, field, run_until, start, start_with, wait_kind};
+use bn_client_egui::GameModel;
+use bn_client_egui::interaction::on_map;
 use bn_client_egui::protocol::Component;
-use bn_client_egui::{GameModel, MenuModel};
+use bn_client_egui::protocol::InvokeArgs;
 use eframe::egui;
 use egui_kittest::kittest::{NodeT, Queryable};
 
@@ -2779,7 +2782,7 @@ fn the_toolbar_offers_the_map_editor_in_game_only_with_the_debug_trait() {
     invoke(&mut h, "menu:entry", row("new_game:play_now_default"));
     run_until(&mut h, "the map", 900, |h| h.state().model.size().x > 0);
     run_until(&mut h, "the settled game", 300, |h| {
-        h.state().model.menu().is_none() && !h.state().model.busy()
+        on_map(h.state().model.screens()) && !h.state().model.busy()
     });
     crate::common::live::dismiss_popups(&mut h);
     settle(&mut h);
@@ -3504,7 +3507,7 @@ fn a_modder_opens_draws_undoes_saves_tests_and_leaves_the_map_editor_workspace()
         click(&mut h, "Leave without saving");
     }
     run_until(&mut h, "the main menu", 300, |h| {
-        h.state().model.menu().is_some() && !h.state().model.busy()
+        in_screen(&h.state().model) && !h.state().model.busy()
     });
     rest(&mut h);
     shot_both(&mut h, "ws-map-13-main-menu");
@@ -3582,7 +3585,7 @@ fn a_modder_opens_a_prototype_installs_a_part_spawns_and_leaves_the_vehicle_edit
         click(&mut h, "Leave without saving");
     }
     run_until(&mut h, "the main menu", 300, |h| {
-        h.state().model.menu().is_some() && !h.state().model.busy()
+        in_screen(&h.state().model) && !h.state().model.busy()
     });
     rest(&mut h);
     shot_both(&mut h, "ws-veh-09-main-menu");
@@ -3760,7 +3763,7 @@ fn the_editors_keep_their_main_panes_in_view_and_stay_drawn_under_their_keybindi
         click(&mut h, "Leave without saving");
     }
     run_until(&mut h, "the main menu", 300, |h| {
-        h.state().model.menu().is_some() && !h.state().model.busy()
+        in_screen(&h.state().model) && !h.state().model.busy()
     });
     rest(&mut h);
 
@@ -4409,7 +4412,7 @@ fn the_editors_show_mod_folders_required_marks_the_leave_prompt_and_the_fuel_pic
     key(&mut h, egui::Key::Escape);
     click(&mut h, "Leave without saving");
     run_until(&mut h, "the main menu", 300, |h| {
-        h.state().model.menu().is_some() && !h.state().model.busy()
+        in_screen(&h.state().model) && !h.state().model.busy()
     });
     rest(&mut h);
     // The vehicle editor: a new design, a tank, and its fuel.
@@ -4425,17 +4428,16 @@ fn the_editors_show_mod_folders_required_marks_the_leave_prompt_and_the_fuel_pic
     dump(&h, "new vehicle");
 }
 
-/// Presses the first choice of every data error the engine reports while it loads, until the editor is up.
+/// Closes every data error the engine reports while it loads, until the editor is up.
 fn continue_through_data_errors(h: &mut H) {
     for _ in 0..10_000 {
-        let error = h
-            .state()
-            .model
-            .menu()
-            .filter(|m| m.context == "DEBUG_MSG")
-            .and_then(|m| m.choices.first().map(|c| c.id.clone()));
+        let error = crate::common::live::in_screen(&h.state().model)
+            .then(|| top(h))
+            .flatten()
+            .filter(|kind| kind != "vehicle_editor")
+            .and_then(|_| crate::common::live::closer(&h.state().model));
         if let Some(id) = error {
-            h.state_mut().model.choose(&id);
+            let _ = (h.state_mut().model).invoke_affordance(&id, InvokeArgs::default());
         } else if !h.state().model.busy() && top(h).as_deref() == Some("vehicle_editor") {
             return;
         }
@@ -4989,7 +4991,7 @@ fn a_novice_builds_a_house_within_forty_clicks() {
     // Left for the main menu and the document opened again from the Editor tab's recent list.
     click(&mut h, "Exit screen");
     run_until(&mut h, "the main menu", 300, |h| {
-        h.state().model.menu().is_some() && !h.state().model.busy()
+        in_screen(&h.state().model) && !h.state().model.busy()
     });
     step(&mut h, "house-19-main-menu");
     click(&mut h, "Editor");

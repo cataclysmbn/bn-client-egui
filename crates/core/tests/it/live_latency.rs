@@ -3,7 +3,7 @@
 use bn_client_core::protocol::InvokeArgs;
 use bn_client_core::transport::StdioTransport;
 use bn_client_core::watchdog::Watchdog;
-use bn_client_core::{EngineModel, GameModel, MenuModel};
+use bn_client_core::{EngineModel, GameModel};
 /// Nanoseconds the engine's threads have run and have waited for a CPU, from the kernel's scheduler stats.
 fn sched(pid: u32) -> (f64, f64) {
     let (mut run, mut wait) = (0.0, 0.0);
@@ -125,16 +125,17 @@ fn measure_startup_and_steps() {
     for i in 0..count {
         pump(&mut model, "idle", |m| !m.busy());
         for _ in 0..20 {
-            let Some(menu) = model.menu() else { break };
-            println!(
-                "dismissing {:?}: {}",
-                menu.title,
-                menu.message.lines().next().unwrap_or("")
-            );
-            match menu.choices.iter().find(|c| c.enabled) {
-                Some(c) if !menu.can_cancel => model.choose(&c.id.clone()),
-                _ => model.cancel_menu(),
+            if bn_client_core::interaction::on_map(model.screens()) {
+                break;
             }
+            let Some(id) = crate::common::way_out(&model) else {
+                break;
+            };
+            println!(
+                "dismissing {:?} by {id}",
+                model.screens().last().map(|s| &s.screen_id)
+            );
+            let _ = model.invoke_affordance(&id, Default::default());
             pump(&mut model, "idle", |m| !m.busy());
             std::thread::sleep(Duration::from_millis(300));
             model.poll();

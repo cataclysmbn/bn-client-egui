@@ -1,10 +1,10 @@
-//! Hashes the vendored 0.2 schema for the hello: the engine refuses a client built against another one.
+//! Hashes the vendored 0.3 schema for the hello: the engine refuses a client built against another one.
 //! Compiles the client's own catalogues `po/<locale>.po` for `localise::Catalogue::client`.
 
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
-const SCHEMA: &str = "schema/0.2.schema.json";
+const SCHEMA: &str = "schema/0.3.schema.json";
 const PO: &str = "po";
 
 fn main() {

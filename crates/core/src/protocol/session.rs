@@ -12,7 +12,7 @@ pub struct Hello {
     /// Present when the client opted in to credit delivery.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delivery: Option<DeliveryGrant>,
-    /// The schema hash the engine was built with; a 0.2 engine answers with the one the hello named.
+    /// The schema hash the engine was built with; the engine answers with the one the hello named.
     #[serde(
         default,
         deserialize_with = "schema_hash",

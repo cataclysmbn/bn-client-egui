@@ -559,3 +559,42 @@ pub struct CanvasComponent {
     pub cols: usize,
     pub rows: Vec<Vec<(String, u8, u8)>>,
 }
+
+/// The selection mark the native list prints before a row.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Mark {
+    /// `+` all of the row, `#` some of it, `-` none.
+    pub glyph: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+}
+
+/// A value a form field can be set to directly: what the client's editor widget edits.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Editor {
+    /// `bool`, `select`, `integer`, `float` or `text`.
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub value: String,
+    #[serde(default)]
+    pub values: Vec<EditorValue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minimum: Option<serde_json::Number>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maximum: Option<serde_json::Number>,
+    #[serde(default = "no_limit")]
+    pub max_length: i64,
+    /// A text that may run over several lines.
+    #[serde(default)]
+    pub multiline: bool,
+}
+
+fn no_limit() -> i64 {
+    -1
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EditorValue {
+    pub id: String,
+    pub label: String,
+}

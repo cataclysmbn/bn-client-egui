@@ -3,11 +3,12 @@
 //!
 //! `BN_ENGINE=<engine> SHOT_DIR=<dir> cargo test --release -p bn-client-egui --test it live_screen_sweep:: --
 //! --ignored --nocapture`
+use crate::common::live::in_screen;
 use bn_client_egui::interaction::InvokeError;
 use bn_client_egui::protocol::InvokeArgs;
 use bn_client_egui::transport::game_root;
 use bn_client_egui::watchdog::Watchdog;
-use bn_client_egui::{App, EngineModel, GameModel, MenuModel};
+use bn_client_egui::{App, EngineModel, GameModel};
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -49,44 +50,26 @@ fn choose(h: &mut H, affordance: &str, row: &str) {
     }
 }
 
-fn on_map(h: &H) -> bool {
+fn at_map(h: &H) -> bool {
     let m = &h.state().model;
     !m.busy()
-        && m.menu().is_none()
+        && bn_client_egui::interaction::on_map(m.screens())
         && m.screens()
             .last()
             .is_some_and(|s| s.kind.as_deref() == Some("map"))
 }
 
-/// Closes what is open over the map: a screen by its cancel, a 0.1 menu by its only choice or its cancel.
+/// Closes what is open over the map: a screen by its cancel, else its confirm, else its any-key affordance.
 fn back_to_map(h: &mut H) -> bool {
     for _ in 0..8 {
-        if on_map(h) {
+        if at_map(h) {
             return true;
         }
-        let model = &h.state().model;
-        let cancel = model
-            .screens()
-            .last()
-            .and_then(|s| {
-                s.affordances.iter().find(|a| {
-                    a.enabled && a.role == Some(bn_client_egui::protocol::AffordanceRole::Cancel)
-                })
-            })
-            .map(|a| a.id.clone());
-        let menu = model
-            .menu()
-            .map(|m| (m.can_cancel, m.choices.first().map(|c| c.id.clone())));
-        match (cancel, menu) {
-            (Some(id), _) => {
-                let _ = h
-                    .state_mut()
-                    .model
-                    .invoke_affordance(&id, InvokeArgs::default());
+        match crate::common::live::closer(&h.state().model) {
+            Some(id) => {
+                let _ = (h.state_mut().model).invoke_affordance(&id, InvokeArgs::default());
             }
-            (None, Some((false, Some(id)))) => h.state_mut().model.choose(&id),
-            (None, Some(_)) => h.state_mut().model.cancel_menu(),
-            (None, None) => h.event(egui::Event::Key {
+            None => h.event(egui::Event::Key {
                 key: egui::Key::Escape,
                 physical_key: None,
                 pressed: true,
@@ -97,7 +80,7 @@ fn back_to_map(h: &mut H) -> bool {
         run_until(h, "closing", 60, |h| !h.state().model.busy());
         h.run_steps(5);
     }
-    on_map(h)
+    at_map(h)
 }
 
 fn windows(h: &H) -> Vec<egui::Rect> {
@@ -108,7 +91,7 @@ fn windows(h: &H) -> Vec<egui::Rect> {
 
 /// Lets the window `name` opened settle, checks that it keeps its size, saves a picture of it and closes it.
 fn measure(h: &mut H, name: &str, faults: &mut Vec<String>) {
-    let opened = run_until(h, name, 60, |h| !on_map(h) && !h.state().model.busy());
+    let opened = run_until(h, name, 60, |h| !at_map(h) && !h.state().model.busy());
     if !opened {
         eprintln!("{name}: no window");
         return;
@@ -211,19 +194,17 @@ fn sweep(size: egui::Vec2) {
         assert!(back_to_map(&mut h), "back on the map before {entry}");
         h.state_mut().model.invoke_action("main_menu");
         assert!(run_until(&mut h, "the main menu", 60, |h| {
-            h.state().model.menu().is_some() && !h.state().model.busy()
+            in_screen(&h.state().model) && !h.state().model.busy()
         }));
-        let row = h
-            .state()
-            .model
-            .menu()
-            .and_then(|m| m.choices.into_iter().find(|c| c.label == entry))
-            .map(|c| c.id);
-        let Some(row) = row else {
+        let row = crate::common::live::choices(&h.state().model).and_then(|(affordance, rows)| {
+            let row = rows.into_iter().find(|r| r.label.shown() == entry)?;
+            Some((affordance, row.id))
+        });
+        let Some((affordance, row)) = row else {
             faults.push(format!("the main menu has no {entry}"));
             continue;
         };
-        h.state_mut().model.choose(&row);
+        choose(&mut h, &affordance, &row);
         run_until(&mut h, entry, 60, |h| !h.state().model.busy());
         measure(&mut h, entry, &mut faults);
     }

@@ -41,7 +41,7 @@ pub fn fixture(name: &str) -> Value {
 /// The screen `bn.panel.view` answers for `panel` (`character` or `inventory`), from the engine's examples.
 pub fn panel_view(panel: &str) -> Value {
     let path = format!(
-        "{}/../core/tests/fixtures/0.2.examples/{panel}.json",
+        "{}/../core/tests/fixtures/0.3.examples/{panel}.json",
         env!("CARGO_MANIFEST_DIR")
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();
@@ -203,7 +203,6 @@ pub fn overmap_event(cursor_x: i32) -> Value {
             "accepts_registered_actions": true},
         "actions": [{"id": "CHOOSE_DESTINATION", "name": "Travel", "keys": ["_"]},
             {"id": "QUIT", "name": "Quit", "keys": ["ESC"]}],
-        "interaction": null,
         "stack": [{"screen_id": "screen:map:e7f3", "role": "map", "root": null, "affordances": []},
             screen]}}}]}})
 }

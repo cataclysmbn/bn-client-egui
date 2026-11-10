@@ -1,7 +1,7 @@
 use crate::common::{connected, fixture, session, subscribe_reply};
 use bn_client_core::colors::ColorMap;
 use bn_client_core::transport::ScriptedTransport;
-use bn_client_core::{EngineModel, GameModel, MapMark, MarkRole, MenuModel, Pos, Rgb};
+use bn_client_core::{EngineModel, GameModel, MapMark, MarkRole, Pos, Rgb};
 use serde_json::{Value, json};
 
 fn submits(h: &bn_client_core::transport::ScriptHandle) -> Vec<Value> {
@@ -20,7 +20,7 @@ fn connects_with_hello_then_subscribe_and_exposes_the_map() {
     let (t, h) = session();
     let m = connected(t);
     assert_eq!(h.sent_methods(), ["bn.hello", "bn.subscribe"]);
-    assert_eq!(h.sent()[0]["params"]["versions"], json!(["0.2"]));
+    assert_eq!(h.sent()[0]["params"]["versions"], json!(["0.3"]));
     assert_eq!(m.size(), Pos { x: 40, y: 25 });
     assert_eq!(m.player(), Pos { x: 20, y: 12 });
     assert_eq!(m.cell(Pos { x: 21, y: 11 }).glyph, '#');
@@ -65,7 +65,7 @@ fn step_submits_a_move_action_against_the_current_boundary() {
         sent[0]["params"],
         json!({
             "epoch": "e7f3",
-            "expect": { "revision": "31", "boundary_id": "b:12", "schema_id": null },
+            "expect": { "revision": "31", "boundary_id": "b:12" },
             "operation": { "kind": "action", "action_id": "RIGHT" }
         })
     );
@@ -314,56 +314,6 @@ fn native_log_keeps_order_colors_and_replaces_a_repeat_in_place() {
 }
 
 #[test]
-fn interaction_menu_lists_choices_and_choose_cancel_go_through_submit() {
-    let (t, h) = session();
-    let mut m = connected(t.on("bn.command.submit", walk_reply()));
-    assert!(m.menu().is_none());
-    h.push(fixture("events_41_walk"));
-    h.push(fixture("events_42_message"));
-    h.push(fixture("events_43_menu"));
-    m.poll();
-    let menu = m.menu().unwrap();
-    assert_eq!(menu.title, "Pick up");
-    assert!(menu.can_cancel);
-    assert_eq!(menu.choices.len(), 2);
-    assert_eq!(
-        (menu.choices[1].enabled, menu.choices[1].denial.as_str()),
-        (false, "Too heavy")
-    );
-
-    m.choose("c:2");
-    assert!(
-        submits(&h).is_empty(),
-        "disabled choices are never submitted"
-    );
-    m.choose("c:1");
-    let sent = submits(&h);
-    assert_eq!(
-        sent[0]["params"]["operation"],
-        json!({"kind":"choose","choice_id":"c:1"})
-    );
-    assert_eq!(sent[0]["params"]["expect"]["schema_id"], "s:pickup");
-    assert_eq!(sent[0]["params"]["expect"]["boundary_id"], "b:13");
-}
-
-#[test]
-fn cancel_menu_submits_cancel_only_when_allowed() {
-    let (t, h) = session();
-    let mut m = connected(t.on("bn.command.submit", walk_reply()));
-    m.cancel_menu();
-    assert!(submits(&h).is_empty(), "no menu, nothing to cancel");
-    h.push(fixture("events_41_walk"));
-    h.push(fixture("events_42_message"));
-    h.push(fixture("events_43_menu"));
-    m.poll();
-    m.cancel_menu();
-    assert_eq!(
-        submits(&h)[0]["params"]["operation"],
-        json!({"kind":"cancel"})
-    );
-}
-
-#[test]
 fn pick_up_and_drop_send_the_engines_row_id_and_count() {
     let (t, h) = session();
     let mut m = connected(
@@ -409,51 +359,6 @@ fn unknown_notifications_are_ignored() {
     h.push(json!({"jsonrpc":"2.0","method":"bn.future","params":{}}));
     m.poll();
     assert!(m.live(), "unknown notifications are ignored");
-}
-
-/// A subscribe result at a menu: the 0.2 example with the `interaction` the bespoke menus still read.
-fn menu_snapshot(name: &str) -> Value {
-    let text = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/menu-interaction.json"
-    ))
-    .unwrap();
-    serde_json::from_str::<Value>(&text).unwrap()[name].clone()
-}
-
-#[test]
-fn main_menu_snapshot_without_a_world_shows_the_menu_and_no_map() {
-    let menu = menu_snapshot("subscribe result at a menu");
-    let (t, _h) = ScriptedTransport::new();
-    let t = t.on("bn.hello", vec![fixture("hello_result")]).on(
-        "bn.subscribe",
-        vec![json!({"jsonrpc":"2.0","id":0,"result":menu})],
-    );
-    let m = connected(t);
-    assert_eq!(m.size(), Pos { x: 0, y: 0 });
-    let menu = m.menu().unwrap();
-    assert_eq!(menu.title, "Cataclysm: Bright Nights");
-    assert_eq!(menu.choices[0].label, "New Game");
-}
-
-#[test]
-fn tabbed_main_menu_separates_tab_rows_from_the_selected_tabs_entries() {
-    let menu = menu_snapshot("subscribe result at the main menu");
-    let (t, _h) = ScriptedTransport::new();
-    let t = t.on("bn.hello", vec![fixture("hello_result")]).on(
-        "bn.subscribe",
-        vec![json!({"jsonrpc":"2.0","id":0,"result":menu})],
-    );
-    let menu = connected(t).menu().unwrap();
-    let ids = |rows: Vec<&bn_client_core::MenuChoice>| {
-        rows.iter().map(|c| c.id.clone()).collect::<Vec<_>>()
-    };
-    assert_eq!(ids(menu.tabs()), ["tab:new_game", "tab:load", "tab:quit"]);
-    assert_eq!(
-        ids(menu.entries()),
-        ["new_game:custom", "new_game:tutorial"]
-    );
-    assert!(menu.tabs()[0].selected && !menu.tabs()[1].selected);
 }
 
 #[test]
@@ -569,7 +474,7 @@ fn travel_click_submits_the_absolute_square_at_a_free_boundary() {
         sent[0]["params"]["operation"],
         json!({"kind":"travel","pos":pos(5, 4)})
     );
-    assert_eq!(sent[0]["params"]["expect"]["schema_id"], Value::Null);
+    assert_eq!(sent[0]["params"]["expect"].get("schema_id"), None);
     assert!(m.busy());
     m.travel(Pos { x: 23, y: 12 });
     assert_eq!(submits(&h).len(), 1, "one command at a time");
@@ -583,7 +488,7 @@ fn travel_click_is_ignored_while_a_menu_is_open() {
         h.push(fixture(name));
     }
     m.poll();
-    assert!(m.menu().is_some());
+    assert!(!bn_client_core::interaction::on_map(m.screens()));
     m.travel(Pos { x: 22, y: 12 });
     assert!(submits(&h).is_empty());
 }
@@ -1442,64 +1347,15 @@ fn an_avatar_that_carries_nothing_empties_the_inventory_panel() {
     assert!(m.inventory().is_empty());
 }
 
-fn counted(name: &str) -> Value {
-    let text = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/menu-counts.json"
-    ))
-    .unwrap();
-    serde_json::from_str::<Value>(&text).unwrap()[name].clone()
+/// A boundary of the game in play with `stack`.
+fn base_boundary(stack: Value) -> Value {
+    json!({"boundary_id": "b:20", "readiness": {"phase": "playing", "game_ready": true,
+        "accepts_interaction_commands": true, "accepts_registered_actions": true},
+        "actions": [{"id": "counted", "name": "Counted"}], "stack": stack})
 }
 
-#[test]
-fn counted_menu_exposes_context_field_details_and_sends_fill_and_set_count() {
-    let (t, h) = session();
-    let mut m = connected(t.on("bn.command.submit", walk_reply()));
-    h.push(change(41, json!({"interaction": counted("counted")})));
-    m.poll();
-    let menu = m.menu().unwrap();
-    assert_eq!(menu.context, "COUNTED");
-    assert!(menu.can_set_count);
-    let field = menu.field.unwrap();
-    assert_eq!((field.id.as_str(), field.value.as_str()), ("filter", ""));
-    let club = menu.choices.iter().find(|c| c.id == "item:aa").unwrap();
-    assert!(club.description.starts_with("Time to complete"));
-    assert_eq!(club.column("skill"), "fabrication 1");
-    assert_eq!(club.column_label("skill"), "Skill");
-
-    m.fill("nope", "club", true);
-    assert!(submits(&h).is_empty(), "unknown fields are never submitted");
-    m.set_count("item:bb", 2);
-    assert!(submits(&h).is_empty(), "disabled rows take no count");
-    m.fill("filter", "club", true);
-    assert_eq!(
-        submits(&h)[0]["params"]["operation"],
-        json!({"kind":"fill","field_id":"filter","value":"club","submit":true})
-    );
-}
-
-#[test]
-fn set_count_submits_for_an_enabled_row_and_batch_mode_has_no_field() {
-    let (t, h) = session();
-    let mut m = connected(t.on("bn.command.submit", walk_reply()));
-    h.push(change(41, json!({"interaction": counted("counted")})));
-    m.poll();
-    m.set_count("item:aa", 3);
-    assert_eq!(
-        submits(&h)[0]["params"]["operation"],
-        json!({"kind":"set_count","choice_id":"item:aa","count":3})
-    );
-    let (t, h) = session();
-    let mut m = connected(t.on("bn.command.submit", walk_reply()));
-    h.push(change(41, json!({"interaction": counted("batch")})));
-    m.poll();
-    assert!(m.menu().unwrap().field.is_none());
-    m.fill("filter", "x", true);
-    assert!(submits(&h).is_empty());
-}
-
-/// An `interaction.changed` event at `sequence` with these actions and interaction.
-fn show(sequence: u64, actions: Value, interaction: Value) -> Value {
+/// An `interaction.changed` event at `sequence` with these actions, with the map on top.
+fn show(sequence: u64, actions: Value) -> Value {
     json!({"jsonrpc":"2.0","method":"bn.events","params":{"epoch":"e7f3","events":[{
         "sequence": sequence.to_string(), "revision": (sequence - 9).to_string(),
         "type": "interaction.changed",
@@ -1508,7 +1364,7 @@ fn show(sequence: u64, actions: Value, interaction: Value) -> Value {
             "readiness": {"phase":"playing","game_ready":true,
                 "accepts_interaction_commands":true,"accepts_registered_actions":true},
             "actions": actions,
-            "interaction": interaction}}}]}})
+            "stack": [{"screen_id":"screen:map","role":"map","root":null,"affordances":[]}]}}}]}})
 }
 
 /// A boundary of the map with a target screen over it: the title, the cursor at `x`, what the screen says in
@@ -1526,7 +1382,7 @@ fn target_stack(
     if let Some(text) = status_text {
         target["status_text"] = text.into();
     }
-    let mut event = show(sequence, json!([]), Value::Null);
+    let mut event = show(sequence, json!([]));
     event["params"]["events"][0]["changes"]["interaction"]["stack"] = json!([
         {"screen_id":"screen:map","role":"map","root":null,"affordances":[]},
         {"screen_id":"screen:7","role":"dialog","title":title,
@@ -1553,7 +1409,6 @@ fn a_pressed_key_runs_the_action_the_engine_binds_to_it_and_nothing_else() {
         json!([{"id":"LEVEL_DOWN","name":"Descend","keys":[">"]},
                {"id":"QUIT","name":"Quit","keys":["ESC","SPACE"]},
                {"id":"COORDINATE","name":"COORDINATE","keys":[]}]),
-        Value::Null,
     ));
     m.poll();
     assert!(!m.press("<"), "no action binds <");
@@ -1569,144 +1424,6 @@ fn a_pressed_key_runs_the_action_the_engine_binds_to_it_and_nothing_else() {
         ["Descend", "Quit"],
         "an action without keys is not offered"
     );
-}
-
-#[test]
-fn any_key_acknowledges_a_press_any_key_popup_and_only_that() {
-    let popup = |anykey: bool| {
-        let mut ack = json!({"id":"acknowledge","label":"x","description":"","action_id": if anykey {"ANY_INPUT"} else {"QUIT"},
-            "denial":"","enabled":true,"selectable":true,"selected":true,"columns":[]});
-        ack["label"] = "Press any key".into();
-        json!({"schema_id":"s:p","kind":"choices","context":"POPUP_WAIT","title":"","message":"Nothing.",
-            "allow_cancel":false,"choices":[ack],"choice_total":1,"allow_set_count":false,
-            "any_key_choice_id": if anykey {json!("acknowledge")} else {Value::Null}})
-    };
-    for (anykey, sent) in [(true, 1), (false, 0)] {
-        let (t, h) = session();
-        let mut m = connected(t.on("bn.command.submit", walk_reply()));
-        h.push(show(41, json!([]), popup(anykey)));
-        m.poll();
-        assert_eq!(m.press("w"), anykey);
-        assert_eq!(submits(&h).len(), sent);
-    }
-}
-
-#[test]
-fn any_key_continues_a_terminal_prompt_but_does_not_answer_its_security_query() {
-    let terminal = |ids: &[&str]| {
-        let choices: Vec<_> = ids
-            .iter()
-            .map(|id| {
-                json!({"id":id,"label":id,"description":"","denial":"","enabled":true,"selectable":true,
-                    "selected":false,"columns":[],"group":"terminal"})
-            })
-            .collect();
-        let context = if ids == ["continue"] {
-            "COMPUTER_TERMINAL"
-        } else {
-            "YESNOQUIT"
-        };
-        json!({"schema_id":"s:term","kind":"choices","context":context,"title":"Evac shelter computer",
-            "message":"Login successful.  Press any key…","allow_cancel":false,"choices":choices,
-            "choice_total":ids.len(),"allow_set_count":false,
-            "any_key_choice_id": if ids == ["continue"] {json!("continue")} else {Value::Null}})
-    };
-    for (ids, sent) in [(&["continue"][..], 1), (&["yes", "no", "quit"][..], 0)] {
-        let (t, h) = session();
-        let mut m = connected(t.on("bn.command.submit", walk_reply()));
-        h.push(show(41, json!([]), terminal(ids)));
-        m.poll();
-        assert_eq!(m.press("w"), sent == 1, "{ids:?}");
-        assert_eq!(submits(&h).len(), sent, "{ids:?}");
-    }
-}
-
-#[test]
-fn the_selected_tab_picks_the_pane_and_a_target_interaction_is_a_cursor_not_a_menu() {
-    let (t, h) = session();
-    let mut m = connected(t);
-    let row = |id: &str, label: &str, pane: Option<&str>, selected: bool| {
-        let mut c = json!({"id":id,"label":label,"description":"d","denial":"","enabled":true,
-            "selectable":true,"selected":selected,"columns":[{"key":"base","label":"Base","value":"8"}]});
-        if let Some(p) = pane {
-            c["pane_id"] = p.into();
-        }
-        c
-    };
-    h.push(show(
-        41,
-        json!([]),
-        json!({"schema_id":"s:t","kind":"choices","context":"PLAYER_INFO","title":"Info","message":"",
-            "allow_cancel":true,"choice_total":3,"allow_set_count":false,
-            "choices":[row("t:1","STATS",None,false), row("t:2","SKILLS",None,true),
-                       row("s:1","Melee",Some("skills"),false)],
-            "compat":{"panes":[{"id":"stats","label":"STATS"},{"id":"skills","label":"SKILLS"}]}}),
-    ));
-    m.poll();
-    let menu = m.menu().unwrap();
-    assert_eq!(menu.pane.as_deref(), Some("skills"));
-    assert_eq!(menu.tabs().len(), 2);
-    assert_eq!(menu.entries()[0].label, "Melee");
-    assert_eq!(menu.entries()[0].description, "d");
-    assert_eq!(menu.entries()[0].column("base"), "8");
-    h.push(target_stack(42, "Look Around", 5, None, json!([])));
-    m.poll();
-    assert!(m.menu().is_none());
-    let origin = m.origin();
-    assert_eq!(
-        m.focus(),
-        Some(Pos {
-            x: 5 - origin.x,
-            y: 6 - origin.y
-        })
-    );
-}
-
-#[test]
-fn a_refused_choices_page_stops_waiting() {
-    let (t, h) = session();
-    let refusal = json!({"jsonrpc": "2.0", "error": {"code": 1000, "message": "x",
-        "data": {"kind": "stale_boundary", "message": "The screen changed."}}});
-    let page = json!({"jsonrpc": "2.0", "result": {"boundary_id": "b:42", "total": 2, "choices": [
-        {"id":"c:2","label":"jar","enabled":true,"description":"","denial":"","selectable":true,
-         "selected":false,"columns":[]}]}});
-    let mut m = connected(
-        t.on("bn.interaction.choices", vec![refusal])
-            .on("bn.interaction.choices", vec![page]),
-    );
-    let long = |sequence| {
-        show(
-            sequence,
-            json!([]),
-            json!({"schema_id":"s:long","kind":"choices","context":"PICKUP","title":"Pick up",
-                "message":"","allow_cancel":true,"choice_total":2,"allow_set_count":false,
-                "choices":[{"id":"c:1","label":"can","description":"","denial":"","enabled":true,
-                    "selectable":true,"selected":false,"columns":[]}]}),
-        )
-    };
-    let asks = |h: &bn_client_core::transport::ScriptHandle| {
-        h.sent_methods()
-            .iter()
-            .filter(|x| *x == "bn.interaction.choices")
-            .count()
-    };
-    h.push(long(41));
-    m.poll();
-    m.more_choices();
-    m.poll();
-    m.more_choices();
-    assert_eq!(
-        asks(&h),
-        1,
-        "a refused page is not asked again for that boundary"
-    );
-    assert!(m.messages().is_empty(), "a refused read is no failure line");
-    h.push(long(42));
-    m.poll();
-    m.more_choices();
-    m.poll();
-    assert_eq!(asks(&h), 2, "the next boundary asks again");
-    assert_eq!(m.menu().unwrap().choices.len(), 2);
 }
 
 #[test]
@@ -1808,75 +1525,6 @@ fn a_click_on_the_target_cursors_square_is_the_enter_key_of_the_screen() {
 }
 
 #[test]
-fn the_map_editors_square_and_keys_are_said_as_a_note() {
-    let row = |id: &str, pane: &str, label: &str, description: &str, hotkey: &str| {
-        json!({"id":id,"label":label,"description":description,"denial":"","hotkey":hotkey,
-            "pane_id":pane,"enabled":true,"selectable":!hotkey.is_empty(),"selected":false,
-            "columns":[]})
-    };
-    let (t, h) = session();
-    let mut m = connected(t);
-    let editor = json!([
-        row("tile:terrain", "tile", "Terrain", "grass", ""),
-        row("tile:trap", "tile", "Trap", "bear trap", ""),
-        row("action:EDIT_TERRAIN", "actions", "Edit terrain", "", "e"),
-        row("action:LEVEL_UP", "actions", "Up", "", ""),
-    ]);
-    h.push(show(
-        41,
-        json!([]),
-        json!({"schema_id":"s:n","kind":"target","context":"EDITMAP","title":"Map editor","message":"",
-            "allow_cancel":true,"choices":editor,"choice_total":0,"allow_set_count":false,
-            "target":{"source":{"dim":"","x":2,"y":4,"z":0},"current":{"dim":"","x":3,"y":4,"z":0},
-                "range":0,"distance_metric":"square","status":"editmap","candidates":[]}}),
-    ));
-    m.poll();
-    assert_eq!(
-        m.aiming().as_deref(),
-        Some("Map editor: Terrain grass, Trap bear trap. e Edit terrain")
-    );
-}
-
-#[test]
-fn fill_sets_an_editable_row_or_the_key_field_and_ignores_anything_else() {
-    let (t, h) = session();
-    let mut m = connected(t.on("bn.command.submit", walk_reply()));
-    h.push(fixture("events_41_walk"));
-    h.push(fixture("events_42_message"));
-    let mut menu = fixture("events_43_menu");
-    let interaction = &mut menu["params"]["events"][0]["changes"]["interaction"]["interaction"];
-    interaction["choices"][0]["editor"] =
-        json!({"type":"integer","value":"7","values":[],"minimum":0,"maximum":60,"max_length":-1});
-    interaction["field"] = json!({"id":"field:key","label":"Key","description":"","value":"",
-        "type":"key","max_length":-1,"printable":false});
-    h.push(menu);
-    m.poll();
-    let menu = m.menu().unwrap();
-    assert_eq!(menu.field.as_ref().map(|f| f.kind.as_str()), Some("key"));
-    let editor = menu.choices[0].editor.as_ref().unwrap();
-    assert_eq!(
-        (
-            editor.kind.as_str(),
-            editor.maximum.as_ref().and_then(|n| n.as_f64())
-        ),
-        ("integer", Some(60.0))
-    );
-    assert!(menu.choices[1].editor.is_none());
-
-    m.fill("nowhere", "1", true);
-    m.fill("c:2", "1", true);
-    assert!(
-        submits(&h).is_empty(),
-        "unknown and disabled rows are never filled"
-    );
-    m.fill("c:1", "8", true);
-    assert_eq!(
-        submits(&h)[0]["params"]["operation"],
-        json!({"kind":"fill","field_id":"c:1","value":"8","submit":true})
-    );
-}
-
-#[test]
 fn control_function_and_numpad_keys_run_the_actions_the_engine_binds_to_them() {
     let (t, h) = session();
     let mut m = connected(
@@ -1889,7 +1537,6 @@ fn control_function_and_numpad_keys_run_the_actions_the_engine_binds_to_them() {
                {"id":"help","name":"Help","keys":["F1"]},
                {"id":"pause","name":"Pause","keys":[".","NUMPAD_5"]},
                {"id":"back","name":"Back","keys":["BACKTAB"]}]),
-        Value::Null,
     ));
     m.poll();
     assert!(m.press("CTRL+S"));
@@ -2264,10 +1911,11 @@ fn returning_to_the_main_menu_clears_the_previous_games_log_and_command_lines() 
     m.poll();
     m.say("Something blocks the way.".into());
     assert_eq!(m.native_log().len(), 1);
-    let mut menu = counted("base");
     // The title screen is a stack with no map in it.
-    menu["stack"] = json!([{"screen_id": "screen:1", "role": "screen", "title": "Title",
-        "root": {"id": "banner", "kind": "text", "markup": "Title"}, "affordances": []}]);
+    let menu = base_boundary(
+        json!([{"screen_id": "screen:1", "role": "screen", "title": "Title",
+        "root": {"id": "banner", "kind": "text", "markup": "Title"}, "affordances": []}]),
+    );
     h.push(change(43, json!({"interaction": menu})));
     m.poll();
     assert!(
@@ -2281,79 +1929,6 @@ fn returning_to_the_main_menu_clears_the_previous_games_log_and_command_lines() 
 }
 
 #[test]
-fn menu_rows_carry_the_engines_hotkey_and_empty_when_absent() {
-    let text = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/pickup.json"
-    ))
-    .unwrap();
-    let mut boundary = serde_json::from_str::<Value>(&text).unwrap()["pickup"].clone();
-    boundary["interaction"]["choices"][0]["hotkey"] = json!("e");
-    let (t, h) = session();
-    let mut m = connected(t);
-    h.push(change(41, json!({"interaction": boundary})));
-    m.poll();
-    let keys = m
-        .menu()
-        .unwrap()
-        .choices
-        .iter()
-        .map(|c| c.hotkey.clone())
-        .collect::<Vec<_>>();
-    assert_eq!(keys, ["e", ""]);
-}
-
-/// The pickup fixture with a hotkey on each row, `edit` applied to its boundary.
-fn hotkeyed(
-    edit: impl FnOnce(&mut Value),
-) -> (EngineModel, bn_client_core::transport::ScriptHandle) {
-    let text = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/pickup.json"
-    ))
-    .unwrap();
-    let mut boundary = serde_json::from_str::<Value>(&text).unwrap()["pickup"].clone();
-    boundary["interaction"]["choices"][0]["hotkey"] = json!("e");
-    boundary["interaction"]["choices"][1]["hotkey"] = json!("4");
-    edit(&mut boundary);
-    let (t, h) = session();
-    let mut m = connected(t.on("bn.command.submit", walk_reply()));
-    h.push(change(41, json!({"interaction": boundary})));
-    m.poll();
-    (m, h)
-}
-
-#[test]
-fn a_typed_hotkey_chooses_the_row_that_shows_it_even_when_the_digit_is_a_numpad_binding() {
-    // The digit is also the numpad key of a menu action, as in every native list.
-    let (mut m, h) =
-        hotkeyed(|b| b["actions"] = json!([{"id":"LEFT","name":"Left","keys":["NUMPAD_4"]}]));
-    assert!(m.press("4"));
-    assert_eq!(
-        submits(&h)[0]["params"]["operation"],
-        json!({"kind":"choose","choice_id":"pickup:b"})
-    );
-}
-
-#[test]
-fn a_hotkey_no_row_shows_or_a_disabled_row_does_not_choose() {
-    let (mut m, h) = hotkeyed(|b| b["interaction"]["choices"][1]["enabled"] = json!(false));
-    assert!(!m.press("4"), "disabled row");
-    assert!(!m.press("z"), "no row has it");
-    assert!(submits(&h).is_empty());
-}
-
-#[test]
-fn a_hotkey_typed_into_a_text_prompt_is_not_a_choice() {
-    let (mut m, h) = hotkeyed(|b| {
-        b["interaction"]["field"] =
-            json!({"id":"filter","label":"Filter","description":"","value":"","type":"text"})
-    });
-    assert!(!m.press("e"));
-    assert!(submits(&h).is_empty());
-}
-
-#[test]
 fn a_client_line_repeating_the_newest_one_is_not_added_again() {
     let (t, _h) = session();
     let mut m = connected(t);
@@ -2362,43 +1937,6 @@ fn a_client_line_repeating_the_newest_one_is_not_added_again() {
     m.say("You see a door at (5, 5).".into());
     m.say("You see a wall at (4, 5).".into());
     assert_eq!(m.messages().len(), 3, "{:?}", m.messages());
-}
-
-#[test]
-fn query_popup_rows_carry_their_action_apart_from_their_description() {
-    let mut menu = counted("base");
-    menu["actions"] = json!([{"id": "YES", "name": "Yes", "keys": ["y"]}, {"id": "NO", "name": "No", "keys": ["n"]}]);
-    let rows = ["Yes", "No"].map(|label| {
-        let id = label.to_uppercase();
-        json!({"id": format!("option:{id}"), "label": label, "description": "", "action_id": id,
-            "denial": "", "enabled": true, "selectable": true, "selected": false, "columns": []})
-    });
-    menu["interaction"]["context"] = json!("YESNO");
-    menu["interaction"]["choices"] = json!(rows);
-    let (t, h) = session();
-    let mut m = connected(t);
-    h.push(change(41, json!({"interaction": menu})));
-    m.poll();
-    let menu = m.menu().unwrap();
-    let rows = menu
-        .choices
-        .iter()
-        .map(|c| (c.action.as_str(), c.description.as_str()))
-        .collect::<Vec<_>>();
-    assert_eq!(rows, [("YES", ""), ("NO", "")]);
-    // A description is the engine's text, whatever it reads.
-    let mut real = counted("counted");
-    real["actions"] = json!([{"id": "YES", "name": "Yes"}]);
-    h.push(change(42, json!({"interaction": real})));
-    m.poll();
-    let kept = m
-        .menu()
-        .unwrap()
-        .choices
-        .into_iter()
-        .find(|c| c.id == "item:aa")
-        .unwrap();
-    assert!(kept.description.starts_with("Time to complete"));
 }
 
 fn subscribe_with_log(lines: &[(&str, &str, u32)]) -> Vec<serde_json::Value> {
@@ -2562,65 +2100,18 @@ fn the_player_square_stays_at_the_native_centre_after_steps_in_every_direction()
     }
 }
 
-fn paned(kind: &str, context: &str, panes: Value, rows: &[(&str, &str, bool)]) -> Value {
-    let choices = rows
-        .iter()
-        .map(|(id, pane, selectable)| {
-            json!({"id":id,"label":id,"description":"","denial":"","hotkey":"","pane_id":pane,
-            "enabled":true,"selectable":selectable,"selected":false,"columns":[]})
-        })
-        .collect::<Vec<_>>();
-    json!({"schema_id":"s:p","kind":kind,"context":context,"title":"Screen","message":"",
-        "allow_cancel":true,"choices":choices,"choice_total":choices.len(),"allow_set_count":false,
-        "compat":{"panes":panes},
-        "target":{"source":{"dim":"","x":2,"y":4,"z":0},"current":{"dim":"","x":3,"y":4,"z":0},
-            "range":0,"distance_metric":"square","status":"editmap","candidates":[]}})
-}
-
-#[test]
-fn a_list_of_named_panes_starts_each_pane_under_its_heading() {
-    let (t, h) = session();
-    let mut m = connected(t);
-    let panes = json!([{"id":"zones","label":"Zones","role":"current"},
-        {"id":"options","label":"Options","role":"inactive"},
-        {"id":"actions","label":"Actions","role":"controls"}]);
-    let rows = [
-        ("zone:0", "zones", true),
-        ("zone:1", "zones", true),
-        ("option:0", "options", false),
-        ("action:ADD_ZONE", "actions", true),
-    ];
-    h.push(show(
-        41,
-        json!([]),
-        paned("choices", "ZONES_MANAGER", panes, &rows),
-    ));
-    m.poll();
-    let menu = m.menu().unwrap();
-    let rows = menu.entries();
-    let headings = rows
-        .iter()
-        .enumerate()
-        .map(|(i, c)| menu.heading(i.checked_sub(1).map(|p| rows[p]), c))
-        .collect::<Vec<_>>();
-    assert_eq!(
-        headings,
-        [Some("Zones"), None, Some("Options"), Some("Actions")]
-    );
-}
-
 fn snake_boundary(id: &str, refresh: bool) -> Value {
-    let mut boundary = counted("base");
+    let mut snake = json!({"screen_id": "screen:snake", "kind": "snake", "role": "dialog",
+        "root": {"id": "board", "kind": "text", "markup": ""}, "affordances": []});
+    if refresh {
+        snake["refresh_ms"] = json!(100);
+    }
+    let mut boundary = base_boundary(
+        json!([{"screen_id": "screen:map", "role": "map", "root": null,
+        "affordances": []}, snake]),
+    );
     boundary["boundary_id"] = json!(id);
     boundary["actions"] = json!([{"id": "UP", "name": "Up", "keys": ["w"]}]);
-    let i = &mut boundary["interaction"];
-    i["kind"] = json!("custom");
-    i["context"] = json!("SNAKE");
-    i["choices"] = json!([]);
-    i["choice_total"] = json!(0);
-    if refresh {
-        i["refresh_ms"] = json!(100);
-    }
     boundary
 }
 
@@ -2925,7 +2416,7 @@ fn world_example(name: &str) -> Value {
     let all: Value = serde_json::from_str(
         &std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/0.2.examples/world.json"
+            "/tests/fixtures/0.3.examples/world.json"
         ))
         .unwrap(),
     )
@@ -3121,7 +2612,7 @@ fn the_map_window_reads_overmap_squares_without_a_dimension_in_a_pocket_dimensio
 fn editmap_screen(name: &str) -> Value {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/0.2.examples/editmap.json"
+        "/tests/fixtures/0.3.examples/editmap.json"
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();
     all["valid"]
@@ -3135,7 +2626,7 @@ fn editmap_screen(name: &str) -> Value {
 
 /// A boundary whose stack is the map under `screens`, bottom first.
 fn stacked(sequence: u64, screens: &[Value]) -> Value {
-    let mut event = show(sequence, json!([]), Value::Null);
+    let mut event = show(sequence, json!([]));
     let map = json!({"screen_id":"screen:map","role":"map","root":null,"affordances":[]});
     event["params"]["events"][0]["changes"]["interaction"]["stack"] = std::iter::once(map)
         .chain(screens.iter().cloned())

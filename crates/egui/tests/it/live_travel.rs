@@ -3,12 +3,14 @@
 //! does the first step of a double-clicked walk; a key tapped as a person taps it takes one step and a held one walks on.
 //!
 //! `BN_ENGINE=<engine> cargo test --release -p bn-client-egui --test it live_travel:: -- --ignored --nocapture`
+use crate::common::live::in_screen;
 use bn_client_egui::app::CELL;
 use bn_client_egui::interaction::InvokeError;
+use bn_client_egui::interaction::on_map;
 use bn_client_egui::protocol::InvokeArgs;
 use bn_client_egui::transport::game_root;
 use bn_client_egui::watchdog::Watchdog;
-use bn_client_egui::{App, EngineModel, GameModel, MenuModel, Pos};
+use bn_client_egui::{App, EngineModel, GameModel, Pos};
 use eframe::egui;
 use egui_kittest::Harness;
 use std::time::{Duration, Instant};
@@ -85,7 +87,7 @@ fn start<'a>() -> H<'a> {
     until(&mut h, 600, "the map", |h| h.state().model.size().x > 0);
     until(&mut h, 300, "the settled game", |h| {
         let app = h.state();
-        app.model.menu().is_none() && !app.model.busy() && !app.display().loading()
+        on_map(app.model.screens()) && !app.model.busy() && !app.display().loading()
     });
     crate::common::live::safe_mode_off(&mut h);
     h
@@ -94,21 +96,10 @@ fn start<'a>() -> H<'a> {
 /// Runs frames for `secs`, closing the pop-ups the game opens meanwhile.
 fn settle(h: &mut H, secs: u64) {
     let end = Instant::now() + Duration::from_secs(secs);
-    while Instant::now() < end || h.state().model.busy() || h.state().model.menu().is_some() {
+    while Instant::now() < end || h.state().model.busy() || in_screen(&h.state().model) {
         h.step();
-        close_popup(h);
+        crate::common::live::close_popup(h);
         std::thread::sleep(Duration::from_millis(2));
-    }
-}
-
-/// Closes the pop-up on top, with its only choice or by cancelling it.
-fn close_popup(h: &mut H) {
-    if let Some(menu) = h.state().model.menu() {
-        let id = menu.choices.first().map(|c| c.id.clone());
-        match id {
-            Some(id) if !menu.can_cancel => h.state_mut().model.choose(&id),
-            _ => h.state_mut().model.cancel_menu(),
-        }
     }
 }
 
@@ -234,7 +225,7 @@ fn measure(count: usize, shifts: bool, mut key: impl FnMut(Step) -> &'static str
             let mut watchdog = Watchdog::new(Duration::from_secs(60), Duration::from_secs(600));
             let applied = loop {
                 h.step();
-                if h.state().model.menu().is_some() {
+                if in_screen(&h.state().model) {
                     break None;
                 }
                 if square(&h) != before {

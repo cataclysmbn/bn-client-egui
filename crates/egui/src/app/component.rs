@@ -1,4 +1,4 @@
-//! The top screen of the engine's stack drawn from its components (protocol 0.2): lists, tabs, splits,
+//! The top screen of the engine's stack drawn from its components (protocol 0.3): lists, tabs, splits,
 //! panels, forms, text, grids, the map and canvases, laid out the same way for every screen.
 //!
 //! Drawing reads the engine's data and collects what the player did as `Intent`s. Applying an intent only

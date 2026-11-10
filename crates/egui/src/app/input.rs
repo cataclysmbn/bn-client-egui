@@ -1,11 +1,11 @@
 //! The keyboard of a frame: the keys the client keeps for its own view and focus, the keys that go to the engine,
 //! and the held walk.
 
+use super::App;
 use super::component::{PANELS, WorldMap};
-use super::{App, menu_forwards_keys, tab_is_engines};
 use crate::{a11y, iso};
 use bn_client_core::protocol::PanelKind;
-use bn_client_core::{GameModel, Menu, OVERMAP_LEVELS, Pos, interaction, keys};
+use bn_client_core::{GameModel, OVERMAP_LEVELS, Pos, interaction, keys};
 use eframe::egui;
 
 /// A key pressed this frame, named like the engine's keys (`SPACE`, `ESC`, `RETURN`, `CTRL+S`); a typed
@@ -114,24 +114,18 @@ impl<M: GameModel> App<M> {
         }
         // Whichever screen took the keys, the walk ends with its key.
         self.release_hold_when_up(ctx);
-        let open = self.model.menu();
-        if menu_forwards_keys(open.as_ref()) {
-            // Arrow keys belong to the game, whichever widget was clicked last; Tab still moves focus,
-            // except on a tabbed screen where it is the engine's tab key.
-            let tab = open.as_ref().is_some_and(tab_is_engines);
-            if let Some(id) = ctx.memory(|m| m.focused()) {
-                ctx.memory_mut(|m| {
-                    m.set_focus_lock_filter(
-                        id,
-                        egui::EventFilter {
-                            tab,
-                            horizontal_arrows: true,
-                            vertical_arrows: true,
-                            ..Default::default()
-                        },
-                    )
-                });
-            }
+        // Arrow keys belong to the game, whichever widget was clicked last; Tab still moves focus.
+        if let Some(id) = ctx.memory(|m| m.focused()) {
+            ctx.memory_mut(|m| {
+                m.set_focus_lock_filter(
+                    id,
+                    egui::EventFilter {
+                        horizontal_arrows: true,
+                        vertical_arrows: true,
+                        ..Default::default()
+                    },
+                )
+            });
         }
     }
 
@@ -260,25 +254,19 @@ impl<M: GameModel> App<M> {
 
     /// Typed characters and special keys are game keys, after the client took its own.
     fn game_keys(&mut self, ctx: &egui::Context) {
-        let menu = self.model.menu();
         let keys = frame_keys(ctx)
             .into_iter()
             .filter(|k| !self.settings_key(k))
             .collect();
-        let keys = self.client_keys(keys, menu.as_ref());
-        let keys = self.engine_keys(ctx, keys, menu.as_ref());
+        let keys = engine_keys(self.client_keys(keys));
         self.keys_consumed = false;
-        self.focus_action_row(ctx);
         self.dispatch(ctx, keys);
     }
 
     /// Runs the keys that work the client's own view, and returns the rest. Zoom is the client's: the keys the
     /// engine binds to its zoom actions never reach it. In the 3D map Alt+Left and Alt+Right turn the camera,
-    /// unless the engine binds those keys, and steps turn with the camera. With a menu open, every key is the menu's.
-    fn client_keys(&mut self, keys: Vec<FrameKey>, menu: Option<&Menu>) -> Vec<FrameKey> {
-        if menu.is_some() {
-            return keys;
-        }
+    /// unless the engine binds those keys, and steps turn with the camera.
+    fn client_keys(&mut self, keys: Vec<FrameKey>) -> Vec<FrameKey> {
         let actions = self.model.actions();
         let zoom = |k: &FrameKey| {
             let bound = actions.iter().find(|a| a.keys.contains(&k.token));
@@ -352,63 +340,6 @@ impl<M: GameModel> App<M> {
         rest
     }
 
-    /// The engine's tokens of the keys a menu or the map forwards, typed text first.
-    ///
-    /// A menu is an engine input context: its navigation, paging, confirm and cancel keys are the player's
-    /// bindings, and the engine moves its own cursor. The exceptions are the toolkit's accessibility keys: Tab and
-    /// Shift+Tab move focus, and Space and Enter act on a focused widget. Menus with a text field keep the keyboard
-    /// for typing. Only a focused control of the menu itself takes Space and Enter; with the focus left on the
-    /// map, they are the engine's (they close a popup).
-    fn engine_keys(
-        &self,
-        ctx: &egui::Context,
-        keys: Vec<FrameKey>,
-        menu: Option<&Menu>,
-    ) -> Vec<String> {
-        use egui::Key;
-        if !menu_forwards_keys(menu) {
-            return vec![];
-        }
-        let focused = ctx
-            .memory(|m| m.focused())
-            .is_some_and(|id| self.menu_ids.contains(&id));
-        let toolkit = |token: &str| match menu {
-            // A composed screen has no widgets: every key, Tab included, is the engine's.
-            None => false,
-            Some(m) if m.screen => false,
-            Some(m) => {
-                // Tab switches a tabbed screen's tab, unless a text box has the keyboard.
-                (matches!(token, "TAB" | "BACKTAB") && !tab_is_engines(m))
-                    || (focused && matches!(token, "SPACE" | "RETURN"))
-            }
-        };
-        // Esc closes a menu through its cancel button, which also covers menus the engine binds no key to.
-        let esc_cancels = menu.is_some_and(|m| m.can_cancel && !m.acknowledges());
-        let engines = |k: &FrameKey| match k.key {
-            None => true,
-            Some((key, modifiers)) => {
-                let cancels = key == Key::Escape && esc_cancels;
-                // Alt with an arrow moves the focus among the action rows, not the engine's cursor.
-                let moves_focus = modifiers.alt && matches!(key, Key::ArrowUp | Key::ArrowDown);
-                !(cancels || moves_focus)
-            }
-        };
-        let (typed, named): (Vec<_>, Vec<_>) = keys
-            .into_iter()
-            .filter(|k| engines(k) && !toolkit(&k.token))
-            .partition(|k| k.key.is_none());
-        let mut keys = typed
-            .into_iter()
-            .chain(named)
-            .map(|k| k.token)
-            .collect::<Vec<_>>();
-        // A popup takes one key per frame; the rest of a burst would land on the game it covers.
-        if menu.is_some_and(Menu::acknowledges) {
-            keys.truncate(1);
-        }
-        keys
-    }
-
     /// Sends the keys. A key press is one step, as in the native game. Once the OS repeats the key, the step is
     /// held, not repeated: the engine walks until key up. Any other key is a screen-scoped affordance, which the
     /// engine queues behind the command in flight.
@@ -443,46 +374,17 @@ impl<M: GameModel> App<M> {
             self.model.release_hold();
         }
     }
+}
 
-    /// Alt+Down and Alt+Up put the keyboard focus on the next and previous action row of the open menu,
-    /// where Enter sends that action; the engine's own keys never reach those rows.
-    fn focus_action_row(&mut self, ctx: &egui::Context) {
-        let step = ctx.input(|i| {
-            i.events.iter().fold(0_isize, |step, e| match e {
-                egui::Event::Key {
-                    key: egui::Key::ArrowDown,
-                    pressed: true,
-                    modifiers,
-                    ..
-                } if modifiers.alt => step + 1,
-                egui::Event::Key {
-                    key: egui::Key::ArrowUp,
-                    pressed: true,
-                    modifiers,
-                    ..
-                } if modifiers.alt => step - 1,
-                _ => step,
-            })
-        });
-        if step == 0 || self.action_ids.is_empty() {
-            return;
-        }
-        let at = ctx
-            .memory(|m| m.focused())
-            .and_then(|id| self.action_ids.iter().position(|a| *a == id));
-        let last = self.action_ids.len() as isize - 1;
-        let to = match at {
-            Some(i) => (i as isize + step).clamp(0, last),
-            None if step > 0 => 0,
-            None => last,
-        };
-        ctx.memory_mut(|m| m.request_focus(self.action_ids[to as usize]));
-    }
+/// The engine's tokens of the keys the map forwards, typed text first.
+fn engine_keys(keys: Vec<FrameKey>) -> Vec<String> {
+    let (typed, named): (Vec<_>, Vec<_>) = keys.into_iter().partition(|k| k.key.is_none());
+    typed.into_iter().chain(named).map(|k| k.token).collect()
 }
 
 /// The engine's name for a pressed key, with Ctrl and Shift folded in (`CTRL+S`, `BACKTAB`); typed characters
 /// arrive as text instead, so a character key counts only with Ctrl.
-pub(crate) fn key_name(key: egui::Key, mods: egui::Modifiers) -> Option<String> {
+fn key_name(key: egui::Key, mods: egui::Modifiers) -> Option<String> {
     use egui::Key as K;
     use keys::Key;
     const FUNCTION: [K; 15] = [

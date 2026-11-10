@@ -27,7 +27,6 @@
               ]
             }
           ],
-          "interaction": null,
           "stack": [
             {
               "screen_id": "screen:7",
@@ -182,7 +181,6 @@
               ]
             }
           ],
-          "interaction": null,
           "stack": [
             {
               "screen_id": "screen:8",
@@ -357,7 +355,6 @@
               ]
             }
           ],
-          "interaction": null,
           "stack": [
             {
               "screen_id": "screen:9",
@@ -881,7 +878,6 @@
               ]
             }
           ],
-          "interaction": null,
           "stack": [
             {
               "screen_id": "screen:11",
@@ -1048,7 +1044,6 @@
               ]
             }
           ],
-          "interaction": null,
           "stack": [
             {
               "screen_id": "screen:12",

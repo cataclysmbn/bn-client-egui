@@ -37,7 +37,7 @@ pub struct Screen {
     pub role: ScreenRole,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<Text>,
-    /// None: the screen is not described by components yet; the boundary's `interaction` is.
+    /// None: the engine describes the screen by no components.
     pub root: Option<Component>,
     /// What the player can do here; only the top screen has any.
     pub affordances: Vec<Affordance>,

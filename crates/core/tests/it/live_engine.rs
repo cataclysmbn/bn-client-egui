@@ -1,56 +1,12 @@
 //! Needs a real engine build: `BN_ENGINE=/path/to/cataclysm-bn-tiles cargo test --test it live_engine:: -- --ignored`
+use crate::common::{
+    choose_label, dismiss_popups, prompts, row_labelled, submit_text, top_rows, top_text, wait_for,
+};
+use bn_client_core::interaction::on_map;
 use bn_client_core::protocol::{Component, InvokeArgs, WorldPos};
 use bn_client_core::transport::{Profile, StdioTransport};
-use bn_client_core::watchdog::Watchdog;
-use bn_client_core::{EngineModel, GameModel, MenuModel, Pos};
+use bn_client_core::{EngineModel, GameModel, Pos};
 use std::time::Duration;
-
-fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineModel) -> bool) {
-    let mut watchdog = Watchdog::live();
-    while !done(model) {
-        assert!(
-            !watchdog.expired(model.received()),
-            "timed out waiting for {what}: {:?}",
-            model.messages()
-        );
-        model.poll();
-        std::thread::sleep(Duration::from_millis(50));
-    }
-}
-
-fn choose_label(model: &mut EngineModel, label: &str) {
-    wait_for(model, label, |m| {
-        m.menu()
-            .is_some_and(|menu| menu.choices.iter().any(|c| c.label.contains(label)))
-    });
-    let menu = model.menu().expect("menu");
-    let id = menu
-        .choices
-        .iter()
-        .find(|c| c.label.contains(label))
-        .expect("choice")
-        .id
-        .clone();
-    // Input is ignored while a command is in flight, so wait for the previous one to finish.
-    wait_for(model, "the previous command", |m| !m.busy());
-    model.choose(&id);
-    assert!(model.busy(), "{label} was submitted");
-    wait_for(model, &format!("{label} to finish"), |m| !m.busy());
-}
-
-/// The tutorial greets and teaches with pop-ups; they are menus too and each closes with its only choice.
-fn dismiss_popups(model: &mut EngineModel) {
-    while let Some(menu) = model.menu() {
-        let id = menu.choices.first().map(|c| c.id.clone());
-        match id {
-            Some(id) if !menu.can_cancel => model.choose(&id),
-            _ => model.cancel_menu(),
-        }
-        wait_for(model, "popup closing", |m| !m.busy());
-        std::thread::sleep(Duration::from_millis(500));
-        model.poll();
-    }
-}
 
 #[test]
 #[ignore = "requires BN_ENGINE pointing at an engine binary"]
@@ -311,8 +267,8 @@ fn live_engine_saved_character_is_listed_on_the_load_tab_and_loads_after_relaunc
         model.invoke_action("save"),
         "the native save action is offered"
     );
-    wait_for(&mut model, "the save prompt", |m| m.menu().is_some());
-    println!("prompt: {:?}", model.menu());
+    wait_for(&mut model, "the save prompt", |m| !on_map(m.screens()));
+    println!("prompt: {:?}", model.screens().last());
     choose_label(&mut model, "Yes");
     wait_for(&mut model, "the main menu again", |m| {
         crate::common::main_menu_tabs(m).contains(&"load".into())
@@ -334,14 +290,19 @@ fn live_engine_saved_character_is_listed_on_the_load_tab_and_loads_after_relaunc
         .unwrap();
     crate::common::main_menu_entry(&mut model, &id);
     wait_for(&mut model, "the character list", |m| {
-        m.menu()
-            .is_some_and(|menu| menu.message.contains("Load character"))
+        top_text(m).contains("Load character") && !top_rows(m).is_empty()
     });
-    println!("characters: {:?}", model.menu());
-    let id = model.menu().unwrap().choices[0].id.clone();
-    assert_eq!(id, "entry:0", "the saved character is the first entry");
+    println!("characters: {:?}", top_rows(&model));
+    let (list, row) = top_rows(&model).remove(0);
+    assert_eq!(row.id, "entry:0", "the saved character is the first entry");
     wait_for(&mut model, "idle", |m| !m.busy());
-    model.choose(&id);
+    let args = InvokeArgs {
+        row: Some(row.id),
+        ..Default::default()
+    };
+    model
+        .invoke_affordance(&format!("bn:choose:{list}"), args)
+        .unwrap();
     wait_for(&mut model, "the loaded map", |m| m.size().x > 0);
     drop(model);
     std::fs::remove_dir_all(dir).unwrap();
@@ -365,28 +326,16 @@ fn live_engine_interrupts_a_long_wait_and_the_stop_question_is_a_menu() {
     dismiss_popups(&mut model);
 
     assert!(model.invoke_action("wait"));
-    wait_for(&mut model, "the wait menu", |m| m.menu().is_some());
-    wait_for(&mut model, "the command to finish", |m| !m.busy());
-    let id = model
-        .menu()
-        .unwrap()
-        .choices
-        .iter()
-        .find(|c| c.label.starts_with("6 hours"))
-        .expect("6 hours")
-        .id
-        .clone();
-    model.choose(&id);
+    crate::common::submit_label(&mut model, "6 hours");
     assert!(model.busy());
     std::thread::sleep(Duration::from_secs(1));
     assert!(model.interrupt(), "a command is running");
     wait_for(&mut model, "the stop question", |m| {
-        m.menu()
-            .is_some_and(|menu| menu.choices.iter().any(|c| c.label == "Yes"))
+        row_labelled(m, "Yes").is_some()
     });
     wait_for(&mut model, "the command to finish", |m| !m.busy());
     choose_label(&mut model, "Yes");
-    wait_for(&mut model, "the menu to close", |m| m.menu().is_none());
+    wait_for(&mut model, "the menu to close", |m| on_map(m.screens()));
     assert!(
         !model.messages().iter().any(|l| l.contains("Engine error")),
         "{:?}",
@@ -493,14 +442,11 @@ fn live_engine_refuses_a_language_it_has_no_catalogue_for_in_its_own_words() {
 }
 
 fn keep_waiting(model: &mut EngineModel) -> bool {
-    let no = model
-        .menu()
-        .filter(|m| m.message.contains("Stop waiting"))
-        .and_then(|m| m.choices.into_iter().find(|c| c.label == "No"));
-    no.is_some_and(|choice| {
-        model.choose(&choice.id);
-        true
-    })
+    let asks = top_text(model).contains("Stop waiting") && row_labelled(model, "No").is_some();
+    if asks {
+        crate::common::submit_label(model, "No");
+    }
+    asks
 }
 
 #[test]
@@ -519,28 +465,13 @@ fn live_engine_long_wait_is_never_reported_as_stalled() {
     dismiss_popups(&mut model);
 
     assert!(model.invoke_action("wait"));
-    wait_for(&mut model, "the wait menu", |m| m.menu().is_some());
-    wait_for(&mut model, "the command to finish", |m| !m.busy());
     // An unloaded engine plays six hours in about a second, so ask for 200 days, the most the engine's
     // int move count holds: the wait has to outlast the stall limit whatever the machine.
-    let id = model
-        .menu()
-        .unwrap()
-        .choices
-        .iter()
-        .find(|c| c.label == "Custom input")
-        .expect("Custom input")
-        .id
-        .clone();
-    model.choose(&id);
-    wait_for(&mut model, "the duration prompt", |m| {
-        m.menu().is_some_and(|menu| menu.field.is_some())
-    });
-    wait_for(&mut model, "the command to finish", |m| !m.busy());
-    let field = model.menu().unwrap().field.unwrap().id;
+    choose_label(&mut model, "Custom input");
+    wait_for(&mut model, "the duration prompt", prompts);
     // A stall limit far below the wait: only the heartbeats keep the model from reporting one.
     model.set_stall(Duration::from_secs(5));
-    model.fill(&field, "200d", true);
+    submit_text(&mut model, "200d");
     assert!(model.busy());
     let started = std::time::Instant::now();
     while started.elapsed() < Duration::from_secs(20) && (model.busy() || keep_waiting(&mut model))
@@ -561,14 +492,13 @@ fn live_engine_long_wait_is_never_reported_as_stalled() {
         "the wait ended after {:?}: {:?} menu {:?} messages {:?}",
         started.elapsed(),
         model.command(),
-        model.menu().map(|m| (m.title, m.message)),
+        model.screens().last(),
         model.messages()
     );
     if model.busy() {
         assert!(model.interrupt());
         wait_for(&mut model, "the stop question", |m| {
-            m.menu()
-                .is_some_and(|menu| menu.choices.iter().any(|c| c.label == "Yes"))
+            row_labelled(m, "Yes").is_some()
         });
         wait_for(&mut model, "the command to finish", |m| !m.busy());
         model.set_stall(Duration::from_secs(120));
@@ -693,7 +623,7 @@ fn live_engine_overmap_gains_and_loses_tile_ids_when_the_client_switches() {
 
 #[test]
 #[ignore = "requires BN_ENGINE pointing at an engine binary"]
-fn live_engine_says_hello_with_0_2_and_shows_the_main_menu() {
+fn live_engine_says_hello_with_0_3_and_shows_the_main_menu() {
     let engine = std::env::var_os("BN_ENGINE").expect("set BN_ENGINE");
     let transport = StdioTransport::spawn_fresh(engine.as_ref()).expect("engine starts");
     let mut model = EngineModel::new(Box::new(transport));
@@ -729,23 +659,17 @@ fn live_engine_debug_menu_filter_matches_tele_in_any_case() {
     wait_for(&mut model, "idle", |m| !m.busy());
     dismiss_popups(&mut model);
     assert!(model.invoke_action("debug"), "the debug action is offered");
-    wait_for(&mut model, "the debug menu", |m| m.menu().is_some());
+    wait_for(&mut model, "the debug menu", |m| !on_map(m.screens()));
     wait_for(&mut model, "idle", |m| !m.busy());
     for text in ["tele", "Tele", "TELE"] {
         assert!(model.invoke_action("FILTER"), "the list offers its filter");
-        wait_for(&mut model, "the filter prompt", |m| {
-            !m.busy() && m.menu().is_some_and(|menu| menu.field.is_some())
-        });
-        let field = model.menu().unwrap().field.clone().unwrap();
-        model.fill(&field.id, text, true);
+        submit_text(&mut model, text);
         wait_for(&mut model, "the filtered list", |m| {
-            !m.busy() && m.menu().is_some_and(|menu| menu.field.is_none())
+            !m.busy() && !prompts(m)
         });
-        let menu = model.menu().unwrap();
-        let labels = menu
-            .choices
-            .iter()
-            .map(|c| c.label.as_str())
+        let labels = top_rows(&model)
+            .into_iter()
+            .map(|(_, r)| r.label.shown())
             .collect::<Vec<_>>();
         assert!(
             labels.iter().all(|l| l.contains("Teleport")),

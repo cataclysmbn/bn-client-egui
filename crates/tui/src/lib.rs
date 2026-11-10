@@ -1,18 +1,14 @@
 //! Terminal client over the same `GameModel` as the egui client.
 
 mod component;
-mod settings;
 
 use bn_client_core::localise::{Value as Arg, tr, tr_format};
-use bn_client_core::markup::plain;
 use bn_client_core::protocol::{ItemListId, SidebarSide};
 use bn_client_core::sidebar::{self as native, Body};
-use bn_client_core::{
-    ActionEntry, Failure, GameModel, Loading, MapMark, MarkRole, Menu, MenuChoice, Pos, Rgb, keys,
-};
+use bn_client_core::{ActionEntry, Failure, GameModel, Loading, MapMark, MarkRole, Pos, Rgb, keys};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Position, Rect};
+use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Gauge, Paragraph, Wrap};
@@ -24,14 +20,6 @@ const PAGE: usize = 10;
 
 pub struct TuiApp<M: GameModel> {
     pub model: M,
-    selected: usize,
-    /// Where the engine's own cursor was in the menu, and the row Up or Down moved the highlight to when the
-    /// engine binds neither; the engine's cursor moving takes the highlight back.
-    engine_at: Option<usize>,
-    moved: Option<usize>,
-    /// Identity of the menu `selected` refers to, its schema id and selected tab; a different menu resets the
-    /// selection.
-    menu_sig: Option<(String, Option<String>)>,
     quit: bool,
     /// Where the map cells were last drawn, for mouse clicks.
     map_cells: Rect,
@@ -45,61 +33,8 @@ pub struct TuiApp<M: GameModel> {
     log_len: usize,
     /// The map square the mouse last hovered, in absolute coordinates.
     hovered: Option<Pos>,
-    /// A settings value being typed.
-    edit: Option<settings::Edit>,
-    /// Where the open menu's rows and tabs were last drawn, for mouse clicks.
-    menu_hits: MenuHits,
-    /// The action row of the open menu the keyboard focus is on (Alt+Down, Alt+Up), where Enter sends it.
-    action_focus: Option<usize>,
-    footer: Footer,
     /// The state of the engine's 0.2 screens, which the components draw.
     components: component::View,
-}
-
-/// What a click on the open menu can reach: the row ids from the first drawn one, and the tab ids.
-#[derive(Default)]
-struct MenuHits {
-    list: Rect,
-    rows: Vec<String>,
-    bar: Rect,
-    tabs: Vec<(String, u16, u16)>,
-    /// The description under the rows.
-    footer: Rect,
-}
-
-/// The description under a menu's rows: the text it was last drawn for, how far it is scrolled, and
-/// how many lines it has and shows.
-#[derive(Default)]
-struct Footer {
-    text: String,
-    scroll: usize,
-    total: usize,
-    shown: usize,
-}
-
-impl Footer {
-    /// Scrolls by `lines` (negative is up), staying within the text.
-    fn scroll_by(&mut self, lines: isize) {
-        let last = self.total.saturating_sub(self.shown);
-        self.scroll = self.scroll.saturating_add_signed(lines).min(last);
-    }
-
-    /// Shows `text`, from its top when it is not the text already shown.
-    fn show(&mut self, text: &str) {
-        if self.text != text {
-            *self = Self {
-                text: text.to_string(),
-                ..Self::default()
-            };
-        }
-    }
-
-    /// Takes the room and scroll `draw_popup` gave the text.
-    fn fit(&mut self, layout: &PopupLayout) {
-        self.total = layout.footer_total;
-        self.shown = usize::from(layout.footer.height);
-        self.scroll = layout.footer_scroll;
-    }
 }
 
 /// The sidebar's width in columns and whether it sits on the left: the game's panel options, else a default.
@@ -174,21 +109,13 @@ impl<M: GameModel> TuiApp<M> {
     pub fn new(model: M) -> Self {
         Self {
             model,
-            selected: 0,
-            engine_at: None,
-            moved: None,
-            menu_sig: None,
             quit: false,
             map_cells: Rect::default(),
             map_first: Pos { x: 0, y: 0 },
             actions_open: None,
             log_back: 0,
             log_len: 0,
-            edit: None,
             hovered: None,
-            menu_hits: Default::default(),
-            action_focus: None,
-            footer: Footer::default(),
             components: Default::default(),
         }
     }
@@ -197,55 +124,8 @@ impl<M: GameModel> TuiApp<M> {
         self.quit
     }
 
-    /// Label of the highlighted menu row.
-    pub fn selected_label(&mut self) -> Option<String> {
-        let menu = self.menu()?;
-        menu.entries().get(self.selected).map(|c| c.label.clone())
-    }
-
-    /// The current menu, resetting the highlight when the engine shows a different one.
-    fn menu(&mut self) -> Option<Menu> {
-        let menu = self.model.menu();
-        let sig = menu.as_ref().map(|m| {
-            let tab = m.tabs().iter().find(|t| t.selected).map(|t| t.id.clone());
-            (m.schema_id.clone(), tab)
-        });
-        // Typing a filter changes the rows but not the field it is typed into.
-        let field = menu.as_ref().and_then(|m| m.field.as_ref()).map(|f| &f.id);
-        if self.edit.as_ref().is_some_and(|e| Some(&e.id) != field) {
-            self.edit = None;
-        }
-        if sig != self.menu_sig {
-            self.selected = 0;
-            self.moved = None;
-            self.action_focus = None;
-            self.menu_sig = sig;
-        }
-        // The engine's own cursor is the highlight; its navigation keys move it.
-        if let Some(menu) = menu.as_ref() {
-            let entries = menu.entries();
-            // A cursor on a tab header, or none, leaves the row marked selected as the one it is on.
-            let at = entries
-                .iter()
-                .position(|c| menu.focus.as_deref() == Some(c.id.as_str()))
-                .or_else(|| entries.iter().position(|c| c.selected));
-            if at != self.engine_at {
-                self.moved = None;
-            }
-            self.engine_at = at;
-            self.selected = self.moved.or(at).unwrap_or(self.selected);
-            // The rest of a long list comes in pages as the cursor nears the end of what is listed.
-            if menu.total > menu.choices.len() && self.selected + PAGE >= entries.len() {
-                self.model.more_choices();
-            }
-        }
-        menu
-    }
-
-    /// Sends the filter a list is waiting to send; call between frames.
+    /// Takes the effects and cues a terminal does not play; call between frames.
     pub fn tick(&mut self) {
-        self.send_filter();
-        // A terminal plays no animations or sounds; taking them lets the model drop them.
         self.model.take_effects();
         self.model.take_cues();
     }
@@ -268,7 +148,7 @@ impl<M: GameModel> TuiApp<M> {
             return self.components.key(&mut self.model, key);
         }
         if key.code == KeyCode::Esc {
-            // Esc stops a running activity, else closes a menu.
+            // Esc stops a running activity.
             let stopped = self.model.interrupt();
             if stopped {
                 return;
@@ -280,15 +160,6 @@ impl<M: GameModel> TuiApp<M> {
         // F2 always opens the client's action list, which Tab does only where the engine leaves Tab unbound.
         if key.code == KeyCode::F(2) && !self.model.key_bound("F2") {
             self.actions_open = Some(0);
-            return;
-        }
-        if let Some(menu) = self.menu() {
-            let taken = self.footer_key(key)
-                || (!menu.screen
-                    && (self.action_row_key(&menu, key) || self.settings_key(&menu, key)));
-            if !taken {
-                self.menu_key(&menu, key);
-            }
             return;
         }
         let token = token(key);
@@ -326,114 +197,6 @@ impl<M: GameModel> TuiApp<M> {
         }
     }
 
-    /// The rows of the menu that stand for an engine action (`action:NAME`), which the engine's own cursor
-    /// never reaches. Alt+Down and Alt+Up move the focus among them; Enter sends the one in focus, and
-    /// any other key leaves them (the action's own key, shown beside the row, works throughout).
-    /// Alt+PageUp and Alt+PageDown page the description under the rows, which the engine has no key for.
-    fn footer_key(&mut self, key: KeyEvent) -> bool {
-        let page = isize::try_from(self.footer.shown).unwrap_or(isize::MAX);
-        match (key.code, key.modifiers.contains(KeyModifiers::ALT)) {
-            (KeyCode::PageUp, true) => self.footer.scroll_by(-page),
-            (KeyCode::PageDown, true) => self.footer.scroll_by(page),
-            _ => return false,
-        }
-        true
-    }
-
-    fn action_row_key(&mut self, menu: &Menu, key: KeyEvent) -> bool {
-        let rows = menu
-            .entries()
-            .into_iter()
-            .filter(|c| c.id.starts_with("action:") && c.enabled)
-            .map(|c| c.id.clone())
-            .collect::<Vec<_>>();
-        let alt = key.modifiers.contains(KeyModifiers::ALT);
-        match (key.code, alt, self.action_focus) {
-            (KeyCode::Down, true, at) if !rows.is_empty() => {
-                self.action_focus = Some(at.map_or(0, |i| (i + 1).min(rows.len() - 1)));
-                true
-            }
-            (KeyCode::Up, true, Some(0)) => {
-                self.action_focus = None;
-                true
-            }
-            (KeyCode::Up, true, Some(i)) => {
-                self.action_focus = Some(i - 1);
-                true
-            }
-            (KeyCode::Enter, _, Some(i)) => {
-                self.action_focus = None;
-                if let Some(id) = rows.get(i) {
-                    self.model.choose(id);
-                }
-                true
-            }
-            (KeyCode::Esc, _, Some(_)) => {
-                self.action_focus = None;
-                true
-            }
-            (_, _, Some(_)) => {
-                self.action_focus = None;
-                false
-            }
-            _ => false,
-        }
-    }
-
-    /// A menu is an engine input context: its keys (navigation, paging, confirm, cancel, tab switch)
-    /// are whatever the player bound in it, and the engine moves its own cursor.
-    fn menu_key(&mut self, menu: &Menu, key: KeyEvent) {
-        let step = match key.code {
-            KeyCode::Up => -1,
-            KeyCode::Down => 1,
-            _ => 0,
-        };
-        // Up and Down the engine does not bind in this menu move the highlight among its rows, and Return
-        // then chooses the row the highlight is on; the engine's own cursor stays where it was.
-        if step != 0 && !token(key).is_some_and(|t| self.model.key_bound(&t)) {
-            let rows = menu
-                .entries()
-                .iter()
-                .enumerate()
-                .filter(|(_, c)| c.enabled)
-                .map(|(i, _)| i)
-                .collect::<Vec<_>>();
-            let at = rows.iter().position(|i| *i == self.selected);
-            let to = match at {
-                Some(at) => at
-                    .saturating_add_signed(step)
-                    .min(rows.len().saturating_sub(1)),
-                None if step > 0 => 0,
-                None => rows.len().saturating_sub(1),
-            };
-            self.moved = rows.get(to).copied();
-            return;
-        }
-        if key.code == KeyCode::Enter
-            && let Some(row) = self
-                .moved
-                .filter(|moved| Some(*moved) != self.engine_at)
-                .and_then(|moved| menu.entries().get(moved).filter(|c| c.enabled).copied())
-        {
-            self.model.choose(&row.id);
-            return;
-        }
-        if token(key).is_some_and(|t| self.model.press(&t)) {
-            return;
-        }
-        // A menu the engine binds no confirm key in still acts on the row under its cursor.
-        if key.code == KeyCode::Enter
-            && let Some(row) = menu.entries().get(self.selected).filter(|c| c.enabled)
-        {
-            self.model.choose(&row.id);
-            return;
-        }
-        // A menu the engine gives no cancel key still closes with Esc.
-        if key.code == KeyCode::Esc && menu.can_cancel {
-            self.model.cancel_menu();
-        }
-    }
-
     fn actions_key(&mut self, row: usize, code: KeyCode) {
         let actions = self.model.actions();
         let last = actions.len().saturating_sub(1);
@@ -453,7 +216,7 @@ impl<M: GameModel> TuiApp<M> {
         }
     }
 
-    /// The mouse as the game reads it: the wheel steps an engine menu, hovering a map cell asks for its
+    /// The mouse as the game reads it: hovering a map cell asks for its
     /// native description (or moves the engine's own cursor), the left click travels there (the first
     /// click shows the route), the right click is the engine's context click.
     pub fn handle_mouse(&mut self, ev: MouseEvent) {
@@ -466,33 +229,11 @@ impl<M: GameModel> TuiApp<M> {
         if self.model.loading().is_some() {
             return;
         }
-        if ev.kind == MouseEventKind::Down(MouseButton::Left) && self.menu_click(ev) {
-            return;
-        }
-        let wheel = match ev.kind {
-            MouseEventKind::ScrollUp => Some(true),
-            MouseEventKind::ScrollDown => Some(false),
-            _ => None,
-        };
-        let over_footer = self
-            .menu_hits
-            .footer
-            .contains(Position::new(ev.column, ev.row));
-        if let Some(up) = wheel.filter(|_| over_footer) {
-            self.footer.scroll_by(if up { -1 } else { 1 });
-            return;
-        }
-        if let Some(up) = wheel {
-            // Only a list the engine scrolls natively (it registers SCROLL_UP/SCROLL_DOWN) takes the
-            // wheel; the highlight is the engine's own cursor, so any other menu ignores it, as native.
-            self.model.scroll_menu(up);
-            return;
-        }
         let area = self.map_cells;
         let inside = (area.x..area.x + area.width).contains(&ev.column)
             && (area.y..area.y + area.height).contains(&ev.row);
-        if !inside || self.model.menu().is_some() {
-            // Off the map, or with a menu over it, the pointer is on no square.
+        if !inside {
+            // Off the map, the pointer is on no square.
             self.hovered = None;
             return;
         }
@@ -517,40 +258,6 @@ impl<M: GameModel> TuiApp<M> {
                 self.model.context_click(view);
             }
             _ => {}
-        }
-    }
-
-    /// A left click on a row or tab of the open menu chooses it, as the engine's own choose does.
-    fn menu_click(&mut self, ev: MouseEvent) -> bool {
-        let Some(menu) = self.model.menu() else {
-            return false;
-        };
-        if menu.screen {
-            return false;
-        }
-        let within = |r: Rect| {
-            (r.x..r.x + r.width).contains(&ev.column) && (r.y..r.y + r.height).contains(&ev.row)
-        };
-        let hits = &self.menu_hits;
-        let id = if within(hits.bar) {
-            hits.tabs
-                .iter()
-                .find(|(_, from, to)| (*from..*to).contains(&(ev.column - hits.bar.x)))
-                .map(|(id, ..)| id.clone())
-        } else if within(hits.list) {
-            hits.rows
-                .get(usize::from(ev.row - hits.list.y))
-                .filter(|id| !id.is_empty())
-                .cloned()
-        } else {
-            None
-        };
-        match id {
-            Some(id) => {
-                self.model.choose(&id);
-                true
-            }
-            None => false,
         }
     }
 
@@ -644,9 +351,6 @@ impl<M: GameModel> TuiApp<M> {
                 ),
                 log,
             );
-        }
-        if let Some(menu) = self.menu() {
-            self.draw_menu(f, &menu);
         }
         if let Some(row) = self.actions_open {
             self.draw_action_list(f, row);
@@ -920,120 +624,6 @@ impl<M: GameModel> TuiApp<M> {
         );
     }
 
-    fn draw_menu(&mut self, f: &mut Frame, menu: &Menu) {
-        let entries = menu.entries();
-        // The focused action row, when the keyboard is on one, is the highlighted row.
-        let selected = self
-            .action_focus
-            .and_then(|i| {
-                entries
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, c)| c.id.starts_with("action:") && c.enabled)
-                    .nth(i)
-                    .map(|(row, _)| row)
-            })
-            .unwrap_or(self.selected);
-        let rows = self.menu_rows(menu, &entries, selected);
-        let sections = Sections::of(menu, &entries, rows);
-        // What the engine says about the row its cursor is on.
-        let described = entries
-            .get(selected)
-            .map(|c| plain(&c.description))
-            .unwrap_or_default();
-        self.footer.show(&described);
-        let popup = Popup {
-            title: &menu.title,
-            header: plain(&menu.message)
-                .lines()
-                .map(str::to_string)
-                .chain(self.settings_hint(menu))
-                .collect(),
-            tabs: menu
-                .tabs()
-                .iter()
-                .map(|t| (plain(&t.label), t.selected))
-                .collect(),
-            selected: sections.at.get(selected).copied().unwrap_or(selected),
-            rows: sections.rows,
-            footer: described.lines().map(str::to_string).collect(),
-            footer_scroll: self.footer.scroll,
-        };
-        let layout = Self::draw_popup(f, &popup);
-        self.footer.fit(&layout);
-        self.menu_hits = MenuHits {
-            list: layout.list,
-            rows: sections.ids.into_iter().skip(layout.offset).collect(),
-            bar: layout.bar,
-            footer: layout.footer,
-            tabs: tab_hits(menu, &popup.tabs),
-        };
-    }
-
-    /// Each entry's key column, text and style; the cursor row `selected` is plain text.
-    fn menu_rows(&self, menu: &Menu, entries: &[&MenuChoice], selected: usize) -> Vec<PopupRow> {
-        let actions = self.model.actions();
-        let any_hotkey = entries.iter().any(|c| !c.hotkey.is_empty());
-        entries
-            .iter()
-            .enumerate()
-            .map(|(i, c)| {
-                let denial = match c.enabled || c.denial.is_empty() {
-                    true => String::new(),
-                    false => format!(" ({})", c.denial),
-                };
-                let style = match c.enabled {
-                    true => Style::new(),
-                    false => Style::new().fg(Color::DarkGray),
-                };
-                // The row's values beside it, as the native lists print them.
-                let columns = c.values_markup();
-                // Chosen rows (an enabled panel or zone, an active mutation or mod) are lit white; the
-                // native cursor row drops its colours.
-                let style = match c.selected && menu.focus.is_some() {
-                    true => style.fg(Color::White),
-                    false => style,
-                };
-                // The key the game binds to an action row, as the native screens print their keys.
-                let hint = bn_client_core::action_hint(&actions, &c.id)
-                    .filter(|_| c.hotkey.is_empty())
-                    .map(|key| format!("  [{key}]"))
-                    .unwrap_or_default();
-                let key = match (c.hotkey.as_str(), any_hotkey) {
-                    ("", true) => "  ".to_string(),
-                    ("", false) => String::new(),
-                    (k, _) => format!("{k} "),
-                };
-                // An inventory row is drawn in its item's color, charges and all.
-                let name = match c.color.as_str() {
-                    "" => c.label.clone(),
-                    color if c.enabled => format!(
-                        "<color_{color}>{}</color>",
-                        Some(c.markup.as_str())
-                            .filter(|m| !m.is_empty())
-                            .unwrap_or(&c.label)
-                    ),
-                    _ => c.label.clone(),
-                };
-                let text = format!("{name}{columns}{hint}{denial}");
-                // The cursor row is drawn whole in one colour, so it loses the markup.
-                let spans = match i == selected {
-                    true => vec![Span::raw(plain(&text))],
-                    false => self
-                        .model
-                        .styled(&text)
-                        .into_iter()
-                        .map(|run| {
-                            let fg = run.color.map(|c| Style::new().fg(color(c)));
-                            Span::styled(run.text, fg.unwrap_or_default())
-                        })
-                        .collect(),
-                };
-                (key, spans, style)
-            })
-            .collect()
-    }
-
     fn draw_action_list(&mut self, f: &mut Frame, row: usize) {
         let rows = self
             .model
@@ -1050,37 +640,17 @@ impl<M: GameModel> TuiApp<M> {
         let title = tr("Actions");
         let popup = Popup {
             title: &title,
-            header: vec![],
-            tabs: vec![],
             rows,
             selected: row,
-            footer: vec![],
-            footer_scroll: 0,
         };
         Self::draw_popup(f, &popup);
     }
 
-    /// A centred box: message lines, a tab bar, then the rows scrolled to keep the highlighted one visible.
-    fn draw_popup(f: &mut Frame, popup: &Popup) -> PopupLayout {
+    /// A centred box of rows, scrolled to keep the highlighted one visible.
+    fn draw_popup(f: &mut Frame, popup: &Popup) {
         let area = f.area();
-        let tab_bar = bar(&popup.tabs);
-        let width = popup_width(popup, &tab_bar).clamp(30, 100).min(area.width);
-        // The text inside the border; none in a terminal too narrow for the border alone.
-        let inside = usize::from(width.saturating_sub(2));
-        let header = popup
-            .header
-            .iter()
-            .flat_map(|l| wrap(l, inside))
-            .collect::<Vec<_>>();
-        let head = (header.len() as u16).min(area.height.saturating_sub(2) / 2);
-        let bar = u16::from(!popup.tabs.is_empty());
-        let footer = footer_lines(&popup.footer, inside);
-        // The description gets the room it needs, down to a few rows of the list; the rest scrolls.
-        let room = area.height.saturating_sub(2 + head + bar);
-        let keep = (popup.rows.len() as u16).min(3);
-        let foot = (footer.len() as u16).min(room.saturating_sub(keep));
-        let want = head + bar + popup.rows.len() as u16 + foot + 2;
-        let height = want.min(area.height);
+        let width = popup_width(popup).clamp(30, 100).min(area.width);
+        let height = (popup.rows.len() as u16 + 2).min(area.height);
         let rect = Rect::new(
             area.x + (area.width - width) / 2,
             area.y + (area.height - height) / 2,
@@ -1089,74 +659,20 @@ impl<M: GameModel> TuiApp<M> {
         );
         f.render_widget(Clear, rect);
         let block = Block::bordered().title(popup.title.to_string());
-        let inner = block.inner(rect);
+        let list = block.inner(rect);
         f.render_widget(block, rect);
-        let [header_area, bar_area, list, footer_area] = Layout::vertical([
-            Constraint::Length(head),
-            Constraint::Length(bar),
-            Constraint::Min(0),
-            Constraint::Length(foot),
-        ])
-        .areas(inner);
-        let text = |s: &String| Line::raw(s.clone());
-        f.render_widget(
-            Paragraph::new(header.iter().map(text).collect::<Vec<_>>()),
-            header_area,
-        );
-        f.render_widget(Paragraph::new(tab_bar), bar_area);
-        let footer_scroll = popup
-            .footer_scroll
-            .min(footer.len().saturating_sub(usize::from(foot)));
         let offset = (popup.selected + 1).saturating_sub(usize::from(list.height));
         f.render_widget(Paragraph::new(row_lines(popup, offset)), list);
-        f.render_widget(
-            Paragraph::new(
-                footer
-                    .iter()
-                    .skip(footer_scroll)
-                    .map(|l| Line::styled(l.clone(), Style::new().fg(Color::Gray)))
-                    .collect::<Vec<_>>(),
-            ),
-            footer_area,
-        );
-        PopupLayout {
-            list,
-            offset,
-            bar: bar_area,
-            footer: footer_area,
-            footer_total: footer.len(),
-            footer_scroll,
-        }
     }
 }
 
-/// The columns a popup's widest line takes, with its border.
-fn popup_width(popup: &Popup, tab_bar: &Line) -> u16 {
+/// The columns a popup's widest row takes, with its border.
+fn popup_width(popup: &Popup) -> u16 {
     let rows = popup
         .rows
         .iter()
         .map(|(k, l, _)| k.width() + Line::from(l.clone()).width() + 2);
-    let widest = popup
-        .header
-        .iter()
-        .map(|l| l.width())
-        .chain(rows)
-        .chain(std::iter::once(tab_bar.width()))
-        .max()
-        .unwrap_or(0);
-    widest as u16 + 2
-}
-
-/// The description lines wrapped to `width`; a line of two dashes is a rule across, as the native text
-/// window draws it.
-fn footer_lines(footer: &[String], width: usize) -> Vec<String> {
-    footer
-        .iter()
-        .flat_map(|l| match l.as_str() {
-            "--" => vec!["─".repeat(width)],
-            _ => wrap(l, width),
-        })
-        .collect()
+    rows.max().unwrap_or(0) as u16 + 2
 }
 
 /// The rows from `offset` on: the native key column in light green, the cursor row reversed whole.
@@ -1192,117 +708,12 @@ fn row_lines(popup: &Popup, offset: usize) -> Vec<Line<'static>> {
 /// A popup row: its native key (empty or padded), label and style.
 type PopupRow = (String, Vec<Span<'static>>, Style);
 
-/// A menu's rows with a heading over each named pane it lists in one list: `ids` keeps a click on a drawn
-/// row mapped to its entry, and `at` is the drawn row of each entry.
-struct Sections {
-    rows: Vec<PopupRow>,
-    ids: Vec<String>,
-    at: Vec<usize>,
-}
-
-impl Sections {
-    fn of(menu: &Menu, entries: &[&MenuChoice], rows: Vec<PopupRow>) -> Self {
-        let mut s = Self {
-            rows: vec![],
-            ids: vec![],
-            at: vec![],
-        };
-        for (i, (row, entry)) in rows.into_iter().zip(entries).enumerate() {
-            if let Some(heading) = menu.heading(i.checked_sub(1).map(|p| entries[p]), entry) {
-                let bold = Style::new().add_modifier(Modifier::BOLD);
-                s.rows.push((
-                    String::new(),
-                    vec![Span::styled(heading.to_string(), bold)],
-                    bold,
-                ));
-                s.ids.push(String::new());
-            }
-            s.at.push(s.rows.len());
-            s.rows.push(row);
-            s.ids.push(entry.id.clone());
-        }
-        s
-    }
-}
-
-/// Where each tab of a menu's bar is drawn: its id and the columns it spans from the bar's left edge.
-fn tab_hits(menu: &Menu, labels: &[(String, bool)]) -> Vec<(String, u16, u16)> {
-    let widths = labels.iter().map(|(label, _)| label.width() as u16 + 3);
-    let mut from = 0;
-    menu.tabs()
-        .into_iter()
-        .zip(widths)
-        .map(|(t, w)| {
-            from += w;
-            (t.id.clone(), from - w, from - 1)
-        })
-        .collect()
-}
-
-/// Where `draw_popup` put the rows and the tab bar.
-struct PopupLayout {
-    list: Rect,
-    /// Index of the first row drawn.
-    offset: usize,
-    bar: Rect,
-    footer: Rect,
-    /// Lines the whole description wraps to, and how many of them are scrolled off the top.
-    footer_total: usize,
-    footer_scroll: usize,
-}
-
-/// Tab labels in a row, the selected one reversed.
-fn bar(tabs: &[(String, bool)]) -> Line<'static> {
-    Line::from(
-        tabs.iter()
-            .flat_map(|(label, on)| {
-                let style = match on {
-                    true => Style::new().add_modifier(Modifier::REVERSED),
-                    false => Style::new(),
-                };
-                [Span::styled(format!(" {label} "), style), Span::raw(" ")]
-            })
-            .collect::<Vec<_>>(),
-    )
-}
-
-/// Breaks `text` into lines of at most `width` terminal columns, at spaces where it can.
-fn wrap(text: &str, width: usize) -> Vec<String> {
-    let mut lines = vec![String::new()];
-    for word in text.split(' ') {
-        let line = lines.last_mut().expect("starts with one line");
-        let sep = usize::from(!line.is_empty());
-        if line.width() + sep + word.width() <= width {
-            line.push_str(&" ".repeat(sep));
-            line.push_str(word);
-            continue;
-        }
-        lines.push(String::new());
-        // A word wider than a line (Korean runs, paths) breaks between characters.
-        for c in word.chars() {
-            let line = lines.last_mut().expect("just pushed");
-            if line.width() + c.width().unwrap_or(0) > width {
-                lines.push(String::new());
-            }
-            lines.last_mut().expect("just pushed").push(c);
-        }
-    }
-    lines
-}
-
 /// What `draw_popup` shows.
 struct Popup<'a> {
     title: &'a str,
-    header: Vec<String>,
-    /// Tab labels and whether each is the current one.
-    tabs: Vec<(String, bool)>,
     /// Each row's native key (empty or padded), label and style.
     rows: Vec<PopupRow>,
     selected: usize,
-    /// Detail text under the rows, such as the highlighted row's description.
-    footer: Vec<String>,
-    /// How many lines of the footer are scrolled off the top.
-    footer_scroll: usize,
 }
 
 fn action_label(a: &ActionEntry) -> String {

@@ -13,7 +13,7 @@ type H<'a> = Harness<'a, App<EngineModel>>;
 fn character_sheet() -> Value {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../core/tests/fixtures/0.2.examples/character.json"
+        "/../core/tests/fixtures/0.3.examples/character.json"
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();
     all["valid"]
@@ -87,7 +87,7 @@ fn a_window_too_narrow_for_the_panes_keeps_the_words_whole_and_scrolls() {
 fn the_trade_screens_credit_line_keeps_its_width_and_the_lists_share_the_rest() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../core/tests/fixtures/0.2.examples/trade.json"
+        "/../core/tests/fixtures/0.3.examples/trade.json"
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();
     let trade = all["valid"][0]["value"].clone();
@@ -111,7 +111,7 @@ fn the_trade_screens_credit_line_keeps_its_width_and_the_lists_share_the_rest() 
 fn a_terminals_answers_sit_under_its_output() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../core/tests/fixtures/0.2.examples/terminal.json"
+        "/../core/tests/fixtures/0.3.examples/terminal.json"
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();
     let terminal = all["valid"][0]["value"].clone();

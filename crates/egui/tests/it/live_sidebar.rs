@@ -4,11 +4,13 @@
 //!
 //! `BN_ENGINE=<engine> cargo test --release -p bn-client-egui --test it live_sidebar:: -- --ignored --nocapture`
 //! (`SHOT_DIR=<dir>` also saves each frame's sidebar.)
+use crate::common::live::in_screen;
 use bn_client_egui::interaction::InvokeError;
+use bn_client_egui::interaction::on_map;
 use bn_client_egui::protocol::InvokeArgs;
 use bn_client_egui::transport::game_root;
 use bn_client_egui::watchdog::Watchdog;
-use bn_client_egui::{App, EngineModel, GameModel, MenuModel};
+use bn_client_egui::{App, EngineModel, GameModel};
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable, by};
@@ -59,15 +61,9 @@ fn choose(h: &mut H, affordance: &str, row: &str) {
 /// Runs frames for `secs`, closing the pop-ups the game opens meanwhile.
 fn settle(h: &mut H, secs: u64) {
     let end = Instant::now() + Duration::from_secs(secs);
-    while Instant::now() < end || h.state().model.busy() || h.state().model.menu().is_some() {
+    while Instant::now() < end || h.state().model.busy() || in_screen(&h.state().model) {
         h.step();
-        if let Some(menu) = h.state().model.menu() {
-            let id = menu.choices.first().map(|c| c.id.clone());
-            match id {
-                Some(id) if !menu.can_cancel => h.state_mut().model.choose(&id),
-                _ => h.state_mut().model.cancel_menu(),
-            }
-        }
+        crate::common::live::close_popup(h);
         std::thread::sleep(Duration::from_millis(2));
     }
 }
@@ -96,7 +92,7 @@ fn start<'a>() -> H<'a> {
     until(&mut h, 600, "the map", |h| h.state().model.size().x > 0);
     until(&mut h, 300, "the settled game", |h| {
         let app = h.state();
-        app.model.menu().is_none() && !app.model.busy() && !app.display().loading()
+        on_map(app.model.screens()) && !app.model.busy() && !app.display().loading()
     });
     crate::common::live::safe_mode_off(&mut h);
     h
@@ -311,7 +307,7 @@ fn the_shortcut_bar_follows_the_engine_into_look_aim_throw_and_its_own_screens_a
         println!(
             "LIVE {key}: screens {before} -> {}, menu {:?}",
             h.state().model.screens().len(),
-            h.state().model.menu().map(|m| m.context)
+            h.state().model.screens().last().map(|s| &s.screen_id)
         );
         h.key_press(egui::Key::Escape);
         settle(&mut h, 2);

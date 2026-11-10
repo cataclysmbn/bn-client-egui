@@ -1,4 +1,4 @@
-//! The one interaction core of the clients (protocol 0.2, D6): the egui and terminal clients only draw
+//! The one interaction core of the clients (protocol 0.3, D6): the egui and terminal clients only draw
 //! what this module decides.
 //!
 //! - `submit` is the single path from an operation to a command. An `invoke` takes the expectation its
@@ -10,9 +10,8 @@
 
 use crate::protocol::{
     Affordance, AffordanceRole, ArgShape, At, Boundary, BoundaryExpect, Component, CountShape,
-    Expect, FieldOption, Form, Grid, InteractionExpect, InvokeArgs, List, Operation, PAGE_ROWS,
-    Row, RowPick, RowsResult, Scope, Screen, ScreenExpect, ScreenFocus, ScreenRole, Submit, Text,
-    WorldPos,
+    Expect, FieldOption, Form, Grid, InvokeArgs, List, Operation, PAGE_ROWS, Row, RowPick,
+    RowsResult, Scope, Screen, ScreenExpect, ScreenFocus, ScreenRole, Submit, Text, WorldPos,
 };
 use std::collections::HashMap;
 
@@ -31,6 +30,11 @@ pub use state::*;
 /// Whether `stack` is the title screen's: it holds screens and none of them is the running game's map.
 pub fn titled(stack: &[Screen]) -> bool {
     !stack.is_empty() && stack.iter().all(|s| s.role != ScreenRole::Map)
+}
+
+/// Whether the running game's map takes the input: it is the top of `stack`, so no screen holds the input.
+pub fn on_map(stack: &[Screen]) -> bool {
+    stack.last().is_some_and(|s| s.role == ScreenRole::Map)
 }
 
 /// Whether the running game is out of view: no map is in `stack`, or a workspace covers it.
@@ -56,21 +60,16 @@ pub struct Basis<'a> {
 }
 
 /// The command for `operation`. An `invoke` is checked against the top screen's affordance and takes the
-/// expectation of its scope; every other operation takes the 0.1 expectation.
+/// expectation of its scope; every other operation expects the boundary and its revision.
 pub fn submit(basis: &Basis, operation: Operation) -> Result<Submit, InvokeError> {
     let expect = match &operation {
         Operation::Invoke {
             affordance_id,
             args,
         } => invoke_expect(basis, affordance_id, args.as_ref())?,
-        _ => Expect::Interaction(InteractionExpect {
-            revision: basis.at.revision.clone(),
+        _ => Expect::Boundary(BoundaryExpect {
             boundary_id: basis.boundary.boundary_id.clone(),
-            schema_id: basis
-                .boundary
-                .interaction
-                .as_ref()
-                .map(|i| i.schema_id.clone()),
+            revision: basis.at.revision.clone(),
         }),
     };
     Ok(Submit {
@@ -155,27 +154,6 @@ pub struct Override {
     pub slice: &'static str,
 }
 
-/// The deletion backlog: a slice deletes its modules, their dispatch and their lines here. Empty when the
+/// The deletion backlog: a slice deletes its modules, their dispatch and their lines here. Empty since the
 /// 0.1 `interaction` is gone.
-pub const OVERRIDES: &[Override] = &[
-    Override {
-        module: "crates/egui/src/app/menu.rs",
-        screen: "context dispatch and the 0.1 generic menu",
-        slice: "S0",
-    },
-    Override {
-        module: "crates/egui/src/editor.rs",
-        screen: "the key prompt",
-        slice: "S0",
-    },
-    Override {
-        module: "crates/tui/src/lib.rs",
-        screen: "context dispatch, the 0.1 generic menu and action rows",
-        slice: "S0",
-    },
-    Override {
-        module: "crates/tui/src/settings.rs",
-        screen: "the key prompt and text fields",
-        slice: "S0",
-    },
-];
+pub const OVERRIDES: &[Override] = &[];

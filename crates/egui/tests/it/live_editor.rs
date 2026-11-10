@@ -4,12 +4,13 @@
 //!
 //! `BN_ENGINE=<engine> SHOT_DIR=<dir> cargo test --release -p bn-client-egui --test it live_editor:: -- --ignored
 //! --nocapture`; `BN_ROOT` names the game root when it is not beside the engine.
-use crate::common::live::{dismiss_popups, settle};
+use crate::common::live::{choices, dismiss_popups, in_screen, pick, settle};
 use bn_client_egui::interaction::InvokeError;
+use bn_client_egui::interaction::on_map;
 use bn_client_egui::protocol::{Component, InvokeArgs, ScreenRole};
 use bn_client_egui::transport::game_root;
 use bn_client_egui::watchdog::Watchdog;
-use bn_client_egui::{App, EngineModel, GameModel, MenuModel};
+use bn_client_egui::{App, EngineModel, GameModel};
 use eframe::egui;
 use egui_kittest::Harness;
 use std::time::Duration;
@@ -193,7 +194,7 @@ pub(crate) fn start_with(
     // The theme the game's window applies, solid scroll bars among it.
     bn_client_egui::kit::tokens::apply(&h.ctx);
     run_until(&mut h, "the main menu", 120, |h| {
-        h.state().model.menu().is_some()
+        in_screen(&h.state().model)
     });
     let asks_language = |h: &H| {
         h.state().model.screens().last().is_some_and(|s| {
@@ -217,7 +218,7 @@ fn the_map_editor_opens_draws_and_discards() {
     invoke(&mut h, "menu:entry", row("new_game:play_now_default"));
     run_until(&mut h, "the map", 900, |h| h.state().model.size().x > 0);
     run_until(&mut h, "the settled game", 300, |h| {
-        h.state().model.menu().is_none() && !h.state().model.busy()
+        on_map(h.state().model.screens()) && !h.state().model.busy()
     });
     dismiss_popups(&mut h);
     settle(&mut h);
@@ -360,21 +361,10 @@ fn the_map_editor_opens_draws_and_discards() {
     // Leaving with the change unsaved asks to save, discard or stay.
     invoke(&mut h, "QUIT", InvokeArgs::default());
     run_until(&mut h, "the leave menu", 60, |h| {
-        h.state().model.menu().is_some_and(|m| m.choices.len() == 3)
+        choices(&h.state().model).is_some_and(|(_, rows)| rows.len() == 3)
     });
     save(&mut h, "editor-leave");
-    let discard = h
-        .state()
-        .model
-        .menu()
-        .and_then(|m| {
-            m.choices
-                .iter()
-                .find(|c| c.label == "Leave without saving")
-                .map(|c| c.id.clone())
-        })
-        .expect("a discard choice");
-    h.state_mut().model.choose(&discard);
+    pick(&mut h, "Leave without saving");
     run_until(&mut h, "the map", 60, |h| {
         !h.state().model.busy() && top_kind(h).as_deref() != Some("editor")
     });

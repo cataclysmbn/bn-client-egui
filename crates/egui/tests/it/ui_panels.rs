@@ -329,7 +329,7 @@ fn interaction_changed(h: &mut H, script: &ScriptHandle, actions: Value, stack: 
         "boundary_id": "b:60",
         "readiness": {"phase": "playing", "game_ready": true, "accepts_interaction_commands": true,
             "accepts_registered_actions": true},
-        "actions": actions, "interaction": null, "stack": stack}}}]}}));
+        "actions": actions, "stack": stack}}}]}}));
     h.run_steps(6);
 }
 
@@ -342,7 +342,7 @@ fn inventory_under_the_drop_screen<'a>() -> (H<'a>, ScriptHandle) {
     key(&mut h, "i");
     serve_with(&mut h, &script, &mut answered, &view);
     let path = format!(
-        "{}/../core/tests/fixtures/0.2.examples/inventory.json",
+        "{}/../core/tests/fixtures/0.3.examples/inventory.json",
         env!("CARGO_MANIFEST_DIR")
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();

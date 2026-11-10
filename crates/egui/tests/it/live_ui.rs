@@ -1,7 +1,7 @@
 //! Needs a real engine build: `BN_ENGINE=/path/to/cataclysm-bn-tiles cargo test -p bn-client-egui --test it live_ui:: -- --ignored --nocapture`
 //! Set `BN_CLIENT_TRACE=<file>` to log the JSON-RPC traffic.
 use bn_client_egui::watchdog::Watchdog;
-use bn_client_egui::{App, EngineModel, GameModel, MenuModel};
+use bn_client_egui::{App, EngineModel, GameModel};
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -17,7 +17,7 @@ fn run_until(h: &mut H, what: &str, secs: u64, mut done: impl FnMut(&mut H) -> b
             !watchdog.expired(model.received()),
             "timed out waiting for {what}; status: {:?}; menu: {:?}; last messages: {:?}",
             model.command(),
-            model.menu().map(|m| (m.context, m.title)),
+            model.screens().last().map(|s| &s.screen_id),
             model.messages().iter().rev().take(5).collect::<Vec<_>>()
         );
         h.run_steps(1);

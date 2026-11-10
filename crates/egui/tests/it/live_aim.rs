@@ -3,10 +3,12 @@
 //!
 //! `BN_ENGINE=<engine> SHOT_DIR=<dir> cargo test --release -p bn-client-egui --test it live_aim:: -- --ignored
 //! --nocapture`; `BN_ROOT` names the game root when it is not beside the engine.
+use crate::common::live::{choices, fill, in_screen, prompt};
 use crate::common::live::{choose, dismiss_popups, pick, run_until, save_legible, settle};
+use bn_client_egui::interaction::on_map;
 use bn_client_egui::protocol::Component;
 use bn_client_egui::transport::game_root;
-use bn_client_egui::{App, EngineModel, GameModel, MenuModel};
+use bn_client_egui::{App, EngineModel, GameModel};
 use eframe::egui;
 use egui_kittest::Harness;
 
@@ -33,7 +35,7 @@ fn start<'a>(settings_json: &str, size: egui::Vec2) -> H<'a> {
         .build_ui_state(|ui, app: &mut App<EngineModel>| app.show(ui), app);
     bn_client_egui::fonts::install(&h.ctx, &root);
     run_until(&mut h, "the main menu", 120, |h| {
-        h.state().model.menu().is_some()
+        in_screen(&h.state().model)
     });
     let asks_language = |h: &H| {
         h.state().model.screens().last().is_some_and(|s| {
@@ -50,7 +52,7 @@ fn start<'a>(settings_json: &str, size: egui::Vec2) -> H<'a> {
     choose(&mut h, "menu:entry", "new_game:play_now_default");
     run_until(&mut h, "the map", 900, |h| h.state().model.size().x > 0);
     run_until(&mut h, "the settled game", 300, |h| {
-        h.state().model.menu().is_none() && !h.state().model.busy()
+        on_map(h.state().model.screens()) && !h.state().model.busy()
     });
     dismiss_popups(&mut h);
     settle(&mut h);
@@ -101,11 +103,9 @@ fn dump(h: &H) {
         serde_json::to_string(&screen).unwrap_or_default()
     );
     println!(
-        "MENU {:?}",
-        h.state()
-            .model
-            .menu()
-            .map(|m| m.choices.into_iter().map(|c| c.label).collect::<Vec<_>>())
+        "CHOICES {:?}",
+        choices(&h.state().model)
+            .map(|(_, rows)| rows.iter().map(|r| r.label.shown()).collect::<Vec<_>>())
     );
 }
 
@@ -116,21 +116,10 @@ fn spawn(h: &mut H, name: &str) {
     pick(h, "Spawn an item");
     filter(h, name);
     pick(h, name);
-    if h.state().model.menu().and_then(|m| m.field).is_some() {
+    if prompt(&h.state().model).is_some() {
         fill(h, "1");
     }
     dismiss_popups(h);
-}
-
-/// Types `text` into the field the engine asks for.
-fn fill(h: &mut H, text: &str) {
-    run_until(h, "the prompt", 60, |h| {
-        h.state().model.menu().and_then(|m| m.field).is_some()
-    });
-    let field = h.state().model.menu().and_then(|m| m.field).unwrap();
-    h.state_mut().model.fill(&field.id, text, true);
-    run_until(h, text, 60, |h| !h.state().model.busy());
-    h.run_steps(3);
 }
 
 /// The list's filter, for an entry past its first page.

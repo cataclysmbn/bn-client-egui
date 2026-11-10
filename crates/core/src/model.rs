@@ -3,8 +3,8 @@ use crate::interaction::InvokeError;
 use crate::markup::{self, Run};
 
 use crate::protocol::{
-    Column, Component, Editor, InvokeArgs, ItemList, List, Look, Mark, MarkRole, ModTileset,
-    PanelKind, Row, Screen, ScreenRole, Shortcut, TileAction,
+    Component, InvokeArgs, ItemList, List, Look, MarkRole, ModTileset, PanelKind, Row, Screen,
+    ScreenRole, Shortcut, TileAction,
 };
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pos {
@@ -258,214 +258,12 @@ impl LogLine {
     }
 }
 
-impl MenuChoice {
-    /// The value of the column named `key`; empty when the row has none.
-    pub fn column(&self, key: &str) -> &str {
-        self.columns
-            .iter()
-            .find(|c| c.key == key)
-            .map_or("", |c| c.value.as_str())
-    }
-
-    /// The row's values as markup after its label: `  caption: value`, a value tinted by its column's
-    /// color; the selector bookkeeping columns are left out.
-    pub fn values_markup(&self) -> String {
-        let shown =
-            |c: &&Column| !matches!(c.key.as_str(), "source" | "category") && !c.value.is_empty();
-        self.columns
-            .iter()
-            .filter(shown)
-            .map(|c| {
-                let value = match c.color.as_deref() {
-                    Some(color) => format!("<color_{color}>{}</color>", c.value),
-                    None => c.value.clone(),
-                };
-                match c.label.is_empty() {
-                    // A value that only repeats the row's own text adds nothing.
-                    true if markup::plain(&value) == markup::plain(&self.label) => String::new(),
-                    true => format!("  {value}"),
-                    false => format!("  {}: {value}", c.label.trim_end_matches(':')),
-                }
-            })
-            .collect()
-    }
-
-    /// The engine's caption of the column named `key`; empty when the row has none.
-    pub fn column_label(&self, key: &str) -> &str {
-        self.columns
-            .iter()
-            .find(|c| c.key == key)
-            .map_or("", |c| c.label.as_str())
-    }
-}
-
-/// One selectable row of the engine's current interaction menu.
-#[derive(Clone, Debug, PartialEq)]
-pub struct MenuChoice {
-    pub id: String,
-    pub label: String,
-    pub enabled: bool,
-    /// Why the row cannot be chosen; empty when enabled.
-    pub denial: String,
-    /// The key that chooses the row natively, printed before the label; empty when it has none.
-    pub hotkey: String,
-    /// The engine's committed selection, such as the current tab.
-    pub selected: bool,
-    /// The tab this entry belongs to; tab rows and plain list rows have none.
-    pub group: Option<String>,
-    /// A tab header of the menu rather than one of its entries.
-    pub tab: bool,
-    /// The native cursor is on this row.
-    pub highlighted: bool,
-    /// How many of the row are chosen, and how many there are, for rows that take a count.
-    pub selected_count: Option<u64>,
-    pub available_count: Option<u64>,
-    /// The engine's detail text for the row; empty when it has none.
-    pub description: String,
-    /// The values shown beside the row.
-    pub columns: Vec<Column>,
-    pub favorite: bool,
-    /// Game color names of the row's text and of its hotkey; empty for the default.
-    pub color: String,
-    pub key_color: String,
-    /// The row's name with the native color tags; empty when it is the label.
-    pub markup: String,
-    /// The registered action the row runs; empty when it runs none.
-    pub action: String,
-    /// The color of the nesting slash drawn before a nested row; empty for a plain row.
-    pub nest_color: String,
-    /// The selection mark the native list prints; none when it prints none.
-    pub mark: Option<Mark>,
-    /// How the row's value can be set directly, as an option of the options menu.
-    pub editor: Option<Editor>,
-}
-
-/// The text field of a menu, such as a search box.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MenuField {
-    pub id: String,
-    pub label: String,
-    pub value: String,
-    /// `text`, `integer`, or `key` for a prompt that takes the next key press.
-    pub kind: String,
-}
-
-/// One pane of a two-pane menu such as the advanced inventory: where it looks and how it is filtered.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MenuPane {
-    pub id: String,
-    pub label: String,
-    /// `source` for the pane the engine acts on, `destination` for the other.
-    pub role: String,
-    /// The name of the area the pane shows, as the native screen prints it.
-    pub area: String,
-    pub storage: String,
-    /// The line under the pane's title, such as a pane's free capacity; empty when none.
-    pub description: String,
-    pub filter: String,
-    /// The native sort name, such as `name`; empty when the engine sent none.
-    pub sort: String,
-    /// The header totals the native pane prints; absent from engines that predate them.
-    pub totals: Option<PaneTotals>,
-    /// The native page indicator as (number, count) from 1; absent for a list that does not page.
-    pub page: Option<(u64, u64)>,
-}
-
-/// The weight and volume line of a pane header: `weight`/`volume` against an optional maximum.
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize)]
-#[serde(default)]
-pub struct PaneTotals {
-    pub weight: String,
-    /// Empty where the native header shows no weight capacity.
-    pub weight_max: String,
-    pub weight_unit: String,
-    pub volume: String,
-    /// Empty where the native header shows no volume capacity.
-    pub volume_max: String,
-    pub volume_unit: String,
-    pub over_weight: bool,
-    pub over_volume: bool,
-}
-
-/// The engine's current interaction, rendered generically.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Menu {
-    /// The engine's name for the kind of menu, such as `MAIN_MENU`.
-    pub context: String,
-    /// The engine's id of what the menu shows; it changes with the rows and stays while more pages come.
-    pub schema_id: String,
-    pub title: String,
-    pub message: String,
-    /// `good` or `bad` where the native screen colors the message line; empty otherwise.
-    pub message_tone: String,
-    /// Whether the native category-selection mode is on; absent where the screen has none.
-    pub category_mode: Option<bool>,
-    pub choices: Vec<MenuChoice>,
-    /// The panes of a two-pane menu; empty for other menus.
-    pub panes: Vec<MenuPane>,
-    /// How many choices the engine has in all; more than `choices.len()` until the rest is fetched.
-    pub total: usize,
-    pub can_cancel: bool,
-    pub can_set_count: bool,
-    pub field: Option<MenuField>,
-    /// The pane of the selected tab, when the menu has tabs.
-    pub pane: Option<String>,
-    /// The row the engine's own cursor is on, which its navigation keys move.
-    pub focus: Option<String>,
-    /// Every pane the engine names, as `(id, label)` in its order.
-    pub sections: Vec<(String, String)>,
-    /// The engine's composed screen of a view it has no structured interaction for: only text to
-    /// show, driven by the keys of the view's actions.
-    pub screen: bool,
-}
-
-impl Menu {
-    /// The tab headers of a tabbed menu; empty when the menu has none.
-    pub fn tabs(&self) -> Vec<&MenuChoice> {
-        self.choices.iter().filter(|c| c.tab).collect()
-    }
-
-    /// The rows below the tabs: the selected tab's entries, or every row when there are no tabs.
-    pub fn entries(&self) -> Vec<&MenuChoice> {
-        self.choices
-            .iter()
-            .filter(|c| !c.tab && (self.pane.is_none() || c.group == self.pane))
-            .collect()
-    }
-
-    /// The heading `row` starts a section under, when the menu lists several named panes in one list and
-    /// `row` is the first of its pane after `previous`.
-    pub fn heading(&self, previous: Option<&MenuChoice>, row: &MenuChoice) -> Option<&str> {
-        let group = row.group.as_deref().filter(|_| self.pane.is_none())?;
-        let changed = previous.is_none_or(|p| p.group.as_deref() != Some(group));
-        let named = self.sections.iter().find(|(id, _)| id == group);
-        named
-            .filter(|_| changed && self.sections.len() > 1)
-            .map(|(_, label)| label.as_str())
-    }
-
-    /// The only way out is the engine's own acknowledge row, so a separate Cancel would duplicate it.
-    pub fn acknowledges(&self) -> bool {
-        self.choices.iter().any(|c| c.id == "acknowledge")
-    }
-}
-
 /// A registered action the engine currently accepts, with the keys the game binds to it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ActionEntry {
     pub id: String,
     pub name: String,
     pub keys: Vec<String>,
-}
-
-/// The key the game binds to the action a menu row stands for (`action:NEXT_TAB`), shown as a hint
-/// beside the row as the native screens print their keys; `None` for any other row or an unbound action.
-pub fn action_hint(actions: &[ActionEntry], row_id: &str) -> Option<String> {
-    let id = row_id.strip_prefix("action:")?;
-    actions
-        .iter()
-        .find(|a| a.id == id)
-        .and_then(|a| a.keys.first().cloned())
 }
 
 /// The command in flight, or the last one's outcome, for the status line and the pressed control.
@@ -536,33 +334,6 @@ pub struct Failure {
     pub engine: Option<std::path::PathBuf>,
 }
 
-/// The menu of a 0.1 `interaction`: the engine's open menu and the answers to it. It goes with protocol 0.1;
-/// screens of the interaction stack are answered through `GameModel::invoke_affordance`.
-pub trait MenuModel {
-    /// The open menu; none while there is no 0.1 interaction, and for a cursor the map draws instead.
-    fn menu(&self) -> Option<Menu> {
-        None
-    }
-    /// Answers the menu with one of its choices.
-    fn choose(&mut self, _choice_id: &str) {}
-    /// Whether the open menu scrolls by the mouse wheel in the engine, as a native list does.
-    fn can_scroll_menu(&self) -> bool {
-        false
-    }
-    /// One wheel step in the open menu; `up` moves the engine's cursor three rows up.
-    fn scroll_menu(&mut self, _up: bool) -> bool {
-        false
-    }
-    /// Fetches the next page of a menu that has more choices than it lists.
-    fn more_choices(&mut self) {}
-    /// Closes the menu, as its cancel key does, when it can be cancelled.
-    fn cancel_menu(&mut self) {}
-    /// Fills the menu's text field; `submit` applies it (search) rather than only editing it.
-    fn fill(&mut self, _field_id: &str, _value: &str, _submit: bool) {}
-    /// Chooses a row with a count, such as a batch craft.
-    fn set_count(&mut self, _choice_id: &str, _count: u64) {}
-}
-
 /// How many levels above and below ground the engine's overmap reaches.
 pub const OVERMAP_LEVELS: i32 = 10;
 
@@ -583,7 +354,7 @@ pub struct PanelWatch {
 }
 
 /// What the UI needs from the game: `FakeModel` (feature `fake`) in tests, `EngineModel` against a real engine.
-pub trait GameModel: MenuModel {
+pub trait GameModel {
     /// Called once per frame: drain engine messages. No-op for synchronous models.
     fn poll(&mut self) {}
     /// Registers a callback the model runs (from any thread) when new engine data has arrived.
@@ -898,9 +669,6 @@ impl Default for FakeModel {
         }
     }
 }
-
-#[cfg(feature = "fake")]
-impl MenuModel for FakeModel {}
 
 #[cfg(feature = "fake")]
 impl GameModel for FakeModel {

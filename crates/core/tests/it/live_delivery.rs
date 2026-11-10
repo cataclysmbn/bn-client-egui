@@ -1,7 +1,8 @@
 //! Needs a real engine build: `BN_ENGINE=/path/to/cataclysm-bn-tiles BN_ROOT=/path/to/game cargo test -p bn-client-core --test it live_delivery:: -- --ignored --nocapture`
 //! A one hour wait shows its turns as they pass instead of one jump when it ends.
+use crate::common::dismiss_popups;
 use bn_client_core::transport::StdioTransport;
-use bn_client_core::{EngineModel, GameModel, MenuModel};
+use bn_client_core::{EngineModel, GameModel};
 
 /// Asked of the engine, so the bound below bites on a wait that takes seconds.
 const MAX_HZ: u16 = 10;
@@ -20,38 +21,10 @@ fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&mut Engin
     }
 }
 
-fn choose_label(model: &mut EngineModel, label: &str) {
-    wait_for(model, label, |m| {
-        !m.busy()
-            && m.menu()
-                .is_some_and(|x| x.choices.iter().any(|c| c.label.starts_with(label)))
-    });
-    let id = model
-        .menu()
-        .and_then(|m| m.choices.into_iter().find(|c| c.label.starts_with(label)))
-        .expect("choice")
-        .id;
-    model.choose(&id);
-}
-
-fn dismiss_popups(model: &mut EngineModel) {
-    std::thread::sleep(Duration::from_secs(1));
-    model.poll();
-    while let Some(menu) = model.menu().filter(|m| m.context != "MAIN_MENU") {
-        match menu.choices.first().map(|c| c.id.clone()) {
-            Some(id) if !menu.can_cancel => model.choose(&id),
-            _ => model.cancel_menu(),
-        }
-        wait_for(model, "popup closing", |m| !m.busy());
-        std::thread::sleep(Duration::from_millis(500));
-        model.poll();
-    }
-}
-
 fn start_wait(model: &mut EngineModel, label: &str) {
     wait_for(model, "idle", |m| !m.busy());
     assert!(model.invoke_action("wait"), "wait is offered");
-    choose_label(model, label);
+    crate::common::submit_label(model, label);
 }
 
 #[test]

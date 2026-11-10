@@ -2,7 +2,7 @@
 
 Prototype of a mouse-first, screen-reader-accessible desktop client for Cataclysm: Bright Nights, built on egui/eframe
 (AccessKit). The UI talks to a `GameModel` trait with two implementations: `FakeModel` (in-memory, used by most tests)
-and `EngineModel` (unified engine protocol 0.2 over the engine's stdio, newline-delimited JSON-RPC).
+and `EngineModel` (unified engine protocol 0.3 over the engine's stdio, newline-delimited JSON-RPC).
 
 Crates: `crates/core` (protocol, transport, replica, models, colours, keys), `crates/egui`, `crates/tui`.
 
@@ -101,7 +101,7 @@ Live tests run on `BN_SEED`, else `2`. A test that needs another start names its
 
 ## Protocol contract
 
-`crates/core/schema/0.2.schema.json` and `crates/core/tests/fixtures/0.2.examples/` are verbatim copies of the engine's
+`crates/core/schema/0.3.schema.json` and `crates/core/tests/fixtures/0.3.examples/` are verbatim copies of the engine's
 `docs/schema/engine-client/` files:
 
     deno run --allow-read --allow-write tools/sync_contract.ts <engine checkout>
@@ -110,8 +110,6 @@ Live tests run on `BN_SEED`, else `2`. A test that needs another start names its
 The hello names the schema's SHA-256 prefix. A mismatch fails the connection with the engine's error.
 
 `crates/core/tests/fixtures/design.json` is a hand-written session, not captured from an engine.
-`crates/core/tests/fixtures/menu-interaction.json` is the 0.2 menu examples with the `interaction` that the bespoke
-menus still read.
 
 ## TODO
 

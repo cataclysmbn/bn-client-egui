@@ -13,7 +13,7 @@ fn avatar() -> Avatar {
 fn example(name: &str) -> Avatar {
     let text = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/0.2.examples/world.json"
+        "/tests/fixtures/0.3.examples/world.json"
     ))
     .unwrap();
     let all: Value = serde_json::from_str(&text).unwrap();

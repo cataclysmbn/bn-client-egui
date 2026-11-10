@@ -32,7 +32,7 @@ fn logged(sequence: u32, text: &str) -> Value {
 fn classic() -> Value {
     let world = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../core/tests/fixtures/0.2.examples/world.json"
+        "/../core/tests/fixtures/0.3.examples/world.json"
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(world).unwrap()).unwrap();
     let mut avatar = all["valid"]

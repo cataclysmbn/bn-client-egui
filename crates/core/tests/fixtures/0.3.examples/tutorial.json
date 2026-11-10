@@ -982,7 +982,6 @@
             "keys": []
           }
         ],
-        "interaction": null,
         "stack": [
           {
             "screen_id": "screen:map:epoch-2",
@@ -5390,7 +5389,6 @@
               "accepts_interaction_commands": true,
               "accepts_registered_actions": true
             },
-            "interaction": null,
             "stack": [
               {
                 "screen_id": "screen:map:epoch-2",
@@ -6948,167 +6946,6 @@
             ]
           }
         ],
-        "interaction": {
-          "schema_id": "d35c4bcd17ee8b43",
-          "context": "UILIST",
-          "kind": "choices",
-          "allow_cancel": true,
-          "allow_set_count": false,
-          "title": "",
-          "message": "Wait for how long?",
-          "choices": [
-            {
-              "id": "entry:0",
-              "label": "Wait until you catch your breath",
-              "description": "",
-              "denial": "",
-              "hotkey": "w",
-              "enabled": true,
-              "selectable": true,
-              "selected": true,
-              "columns": []
-            },
-            {
-              "id": "entry:1",
-              "label": "5 minutes",
-              "description": "",
-              "denial": "",
-              "hotkey": "1",
-              "enabled": true,
-              "selectable": true,
-              "selected": false,
-              "columns": []
-            },
-            {
-              "id": "entry:2",
-              "label": "30 minutes",
-              "description": "",
-              "denial": "",
-              "hotkey": "2",
-              "enabled": true,
-              "selectable": true,
-              "selected": false,
-              "columns": []
-            },
-            {
-              "id": "entry:3",
-              "label": "1 hour",
-              "description": "",
-              "denial": "",
-              "hotkey": "3",
-              "enabled": true,
-              "selectable": true,
-              "selected": false,
-              "columns": []
-            },
-            {
-              "id": "entry:4",
-              "label": "2 hours",
-              "description": "",
-              "denial": "",
-              "hotkey": "4",
-              "enabled": true,
-              "selectable": true,
-              "selected": false,
-              "columns": []
-            },
-            {
-              "id": "entry:5",
-              "label": "3 hours",
-              "description": "",
-              "denial": "",
-              "hotkey": "5",
-              "enabled": true,
-              "selectable": true,
-              "selected": false,
-              "columns": []
-            },
-            {
-              "id": "entry:6",
-              "label": "6 hours",
-              "description": "",
-              "denial": "",
-              "hotkey": "6",
-              "enabled": true,
-              "selectable": true,
-              "selected": false,
-              "columns": []
-            },
-            {
-              "id": "entry:7",
-              "label": "Custom input",
-              "description": "",
-              "denial": "",
-              "hotkey": "c",
-              "enabled": true,
-              "selectable": true,
-              "selected": false,
-              "columns": []
-            },
-            {
-              "id": "entry:8",
-              "label": "Wait till daylight (18 hours and 10 minutes)",
-              "description": "",
-              "denial": "",
-              "hotkey": "d",
-              "enabled": true,
-              "selectable": true,
-              "selected": false,
-              "columns": []
-            },
-            {
-              "id": "entry:9",
-              "label": "Wait till noon (23 hours and 55 minutes)",
-              "description": "",
-              "denial": "",
-              "hotkey": "n",
-              "enabled": true,
-              "selectable": true,
-              "selected": false,
-              "columns": []
-            },
-            {
-              "id": "entry:10",
-              "label": "Wait till night (7 hours and 55 minutes)",
-              "description": "",
-              "denial": "",
-              "hotkey": "k",
-              "enabled": true,
-              "selectable": true,
-              "selected": false,
-              "columns": []
-            },
-            {
-              "id": "entry:11",
-              "label": "Wait till midnight (11 hours and 55 minutes)",
-              "description": "",
-              "denial": "",
-              "hotkey": "m",
-              "enabled": true,
-              "selectable": true,
-              "selected": false,
-              "columns": []
-            },
-            {
-              "id": "entry:12",
-              "label": "Wait till weather changes",
-              "description": "",
-              "denial": "",
-              "hotkey": "W",
-              "enabled": true,
-              "selectable": true,
-              "selected": false,
-              "columns": []
-            }
-          ],
-          "choice_total": 13,
-          "compat": {
-            "focus": {
-              "choice_id": "entry:0"
-            },
-            "panes": []
-          }
-        },
         "stack": [
           {
             "screen_id": "screen:map:epoch-2",

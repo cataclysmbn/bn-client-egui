@@ -13,7 +13,7 @@ type H<'a> = Harness<'a, App<EngineModel>>;
 
 pub(crate) fn example(file: &str, name: &str) -> Value {
     let path = format!(
-        "{}/../core/tests/fixtures/0.2.examples/{file}.json",
+        "{}/../core/tests/fixtures/0.3.examples/{file}.json",
         env!("CARGO_MANIFEST_DIR")
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();
@@ -56,7 +56,7 @@ fn playing_with<'a>(
             "boundary_id": "b:60",
             "readiness": {"phase": "playing", "game_ready": true, "accepts_interaction_commands": true,
                 "accepts_registered_actions": true},
-            "actions": [], "interaction": null, "stack": [map, screen]}}}]}}));
+            "actions": [], "stack": [map, screen]}}}]}}));
         h.run_steps(6);
     }
     (h, script)
@@ -140,7 +140,7 @@ fn look_moved(h: &H, script: &ScriptHandle, step: u64, dx: i64, parts: usize) {
         "boundary_id": "b:60",
         "readiness": {"phase": "playing", "game_ready": true, "accepts_interaction_commands": true,
             "accepts_registered_actions": true},
-        "actions": [], "interaction": null, "stack": [map, screen]}}}]}}),
+        "actions": [], "stack": [map, screen]}}}]}}),
     );
 }
 
@@ -194,7 +194,7 @@ fn a_cursor_screen_opened_again_takes_its_side_afresh() {
         "boundary_id": "b:61",
         "readiness": {"phase": "playing", "game_ready": true, "accepts_interaction_commands": true,
             "accepts_registered_actions": true},
-        "actions": [], "interaction": null, "stack": [map]}}}]}}),
+        "actions": [], "stack": [map]}}}]}}),
     );
     h.run_steps(8);
     look_moved(&h, &script, 2, 0, 10);

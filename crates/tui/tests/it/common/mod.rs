@@ -1,5 +1,6 @@
 #![allow(dead_code)]
-use bn_client_core::protocol::{Component, InvokeArgs};
+use bn_client_core::interaction::{on_map, with_role};
+use bn_client_core::protocol::{AffordanceRole, Component, InvokeArgs};
 use bn_client_core::transport::Profile;
 use bn_client_core::transport::{ScriptHandle, ScriptedTransport};
 use bn_client_core::watchdog::Watchdog;
@@ -78,7 +79,6 @@ pub fn overmap_event(cursor_x: i32) -> Value {
             "accepts_registered_actions": true},
         "actions": [{"id": "CHOOSE_DESTINATION", "name": "Travel", "keys": ["_"]},
             {"id": "QUIT", "name": "Quit", "keys": ["ESC"]}],
-        "interaction": null,
         "stack": [{"screen_id": "screen:map:e7f3", "role": "map", "root": null, "affordances": []},
             screen]}}}]}})
 }
@@ -175,4 +175,34 @@ pub fn main_menu_tabs(model: &EngineModel) -> Vec<String> {
         Some(Component::Tabs(tabs)) => tabs.tabs.iter().map(|t| t.id.clone()).collect(),
         _ => vec![],
     }
+}
+
+/// Whether a screen other than the map takes the input: the engine has sent a stack and its top is no map.
+pub fn in_screen(model: &EngineModel) -> bool {
+    !model.screens().is_empty() && !on_map(model.screens())
+}
+
+/// Closes the pop-up on top by its cancel, else its confirm, else its any-key affordance; false when none is open
+/// or it offers none of them.
+pub fn dismiss(model: &mut EngineModel) -> bool {
+    let closer = model
+        .screens()
+        .last()
+        .filter(|_| in_screen(model))
+        .and_then(|s| {
+            [
+                AffordanceRole::Cancel,
+                AffordanceRole::Confirm,
+                AffordanceRole::AnyKey,
+            ]
+            .into_iter()
+            .find_map(|role| with_role(s, role))
+            .map(|a| a.id.clone())
+        });
+    closer.is_some_and(|id| model.invoke_affordance(&id, InvokeArgs::default()).is_ok())
+}
+
+/// The session's stack: the running game's map alone.
+pub fn map_stack() -> Value {
+    fixture("subscribe_result")["result"]["interaction"]["stack"].clone()
 }

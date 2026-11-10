@@ -305,7 +305,7 @@ fn open_screen(h: &mut H, script: &ScriptHandle, name: &str) {
         "boundary_id": "b:60",
         "readiness": {"phase": "playing", "game_ready": true, "accepts_interaction_commands": true,
             "accepts_registered_actions": true},
-        "actions": [], "interaction": null, "stack": [map, popup]}}}]}}));
+        "actions": [], "stack": [map, popup]}}}]}}));
     h.run_steps(6);
 }
 

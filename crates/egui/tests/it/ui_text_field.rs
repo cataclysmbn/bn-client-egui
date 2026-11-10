@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 fn editor() -> Value {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../core/tests/fixtures/0.2.examples/vehicle_editor.json"
+        "/../core/tests/fixtures/0.3.examples/vehicle_editor.json"
     );
     let all = serde_json::from_str::<Value>(&std::fs::read_to_string(path).unwrap()).unwrap();
     all["valid"]
