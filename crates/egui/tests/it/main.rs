@@ -114,6 +114,7 @@ mod ui_shots_s9;
 mod ui_shots_u1;
 mod ui_shots_u2;
 mod ui_sidebar_classic;
+mod ui_sidebar_drawn;
 mod ui_sidebar_fit;
 mod ui_sidebar_gauges;
 mod ui_sidebar_items;
