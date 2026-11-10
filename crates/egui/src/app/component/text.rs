@@ -52,7 +52,7 @@ impl<M: GameModel> App<M> {
         // which follows the canvas.
         // A row's height rounds up to a whole pixel, which a row of slack each pays for.
         let room = egui::vec2(
-            ui.ctx().content_rect().width() * 0.9,
+            ui.available_width(),
             ui.available_height() - canvas.rows.len() as f32,
         );
         self.drawing(ui, (canvas.cols, &canvas.rows), room);

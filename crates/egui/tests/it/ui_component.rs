@@ -637,7 +637,7 @@ fn a_canvas_is_sized_to_the_window_and_keeps_its_grid() {
     assert!(big.height() > small.height(), "{big:?} vs {small:?}");
     // The widest row spans the grid: 20 columns fit the room the window leaves.
     let row = h.get_by_label_contains("ab").rect();
-    assert!(row.width() <= 240.0 * 0.9 + 1.0, "{row:?}");
+    assert!(row.width() <= 240.0, "{row:?}");
 }
 
 #[test]
