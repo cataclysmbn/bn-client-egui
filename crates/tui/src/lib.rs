@@ -26,6 +26,8 @@ pub struct TuiApp<M: GameModel> {
     map_cells: Rect,
     /// View coordinates of the first drawn cell.
     map_first: Pos,
+    /// The view origin the last frame was drawn with; the model's own moves on the next poll.
+    map_origin: Pos,
     /// The action list popup is open, with its highlighted row.
     actions_open: Option<usize>,
     /// Message log lines scrolled back from the newest.
@@ -114,6 +116,7 @@ impl<M: GameModel> TuiApp<M> {
             quit: false,
             map_cells: Rect::default(),
             map_first: Pos { x: 0, y: 0 },
+            map_origin: Pos { x: 0, y: 0 },
             actions_open: None,
             log_back: 0,
             log_len: 0,
@@ -239,10 +242,12 @@ impl<M: GameModel> TuiApp<M> {
             self.hovered = None;
             return;
         }
-        let view = Pos {
-            x: self.map_first.x + i32::from(ev.column - area.x),
-            y: self.map_first.y + i32::from(ev.row - area.y),
+        // The square drawn under the pointer, in the view the model has now.
+        let drawn = Pos {
+            x: self.map_first.x + i32::from(ev.column - area.x) + self.map_origin.x,
+            y: self.map_first.y + i32::from(ev.row - area.y) + self.map_origin.y,
         };
+        let view = self.view(drawn);
         match ev.kind {
             MouseEventKind::Moved => {
                 self.hovered = Some(self.absolute(view));
@@ -487,6 +492,7 @@ impl<M: GameModel> TuiApp<M> {
         );
         self.map_cells = cells;
         self.map_first = Pos { x: x0, y: y0 };
+        self.map_origin = self.model.origin();
         let route = self.model.route();
         // The engine's own cursor (look, aiming, a zone's area) when it owns one.
         let cursor = self.model.focus();
