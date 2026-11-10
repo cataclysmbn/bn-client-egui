@@ -49,6 +49,16 @@ impl<M: GameModel> App<M> {
             ui.ctx().content_rect().width() * 0.9,
             ui.available_height() - canvas.rows.len() as f32,
         );
+        self.drawing(ui, (canvas.cols, &canvas.rows), room);
+    }
+
+    /// `rows` of colored cells, `cols` wide, in a fixed-width font as large as lets them all fit `room`.
+    pub(in crate::app) fn drawing(
+        &self,
+        ui: &mut egui::Ui,
+        (cols, rows): (usize, &[crate::protocol::CanvasRow]),
+        room: egui::Vec2,
+    ) {
         let unit = 100.0;
         let cell = ui
             .painter()
@@ -59,8 +69,8 @@ impl<M: GameModel> App<M> {
             )
             .size()
             / unit;
-        let fit = (room.x / (canvas.cols.max(1) as f32 * cell.x))
-            .min(room.y / (canvas.rows.len().max(1) as f32 * cell.y));
+        let fit = (room.x / (cols.max(1) as f32 * cell.x))
+            .min(room.y / (rows.len().max(1) as f32 * cell.y));
         let font = egui::FontId::monospace(fit.clamp(10.0, 40.0));
         let colors = self.model.colors();
         let paint = |index: u8| {
@@ -75,7 +85,7 @@ impl<M: GameModel> App<M> {
         // The rows touch; what follows the canvas keeps the theme's spacing.
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            for row in &canvas.rows {
+            for row in rows {
                 let mut job = egui::text::LayoutJob::default();
                 for (text, fg, bg) in row {
                     job.append(

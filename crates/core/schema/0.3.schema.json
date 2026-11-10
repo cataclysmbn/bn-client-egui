@@ -1177,6 +1177,53 @@
       "description": "A value the native sidebar prints. A client lays it out and draws it itself."
     },
     "sidebar": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/drawn_sidebar"
+        },
+        {
+          "$ref": "#/$defs/native_sidebar"
+        }
+      ],
+      "description": "The avatar's sidebar: drawn by the engine, or the native sidebar's values for the client to lay out."
+    },
+    "drawn_sidebar": {
+      "type": "object",
+      "properties": {
+        "side": {
+          "$ref": "#/$defs/sidebar_layout/properties/side"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Columns the sidebar takes."
+        },
+        "canvas": {
+          "type": "object",
+          "properties": {
+            "cols": {
+              "$ref": "#/$defs/canvas_component/properties/cols"
+            },
+            "rows": {
+              "$ref": "#/$defs/canvas_component/properties/rows"
+            }
+          },
+          "required": [
+            "cols",
+            "rows"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "side",
+        "width",
+        "canvas"
+      ],
+      "additionalProperties": false,
+      "description": "The sidebar as the engine draws it, in the cells of a `canvas` component."
+    },
+    "native_sidebar": {
       "type": "object",
       "properties": {
         "layout": {

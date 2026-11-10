@@ -552,12 +552,15 @@ impl MapComponent {
     }
 }
 
+/// One row of a drawing: runs of `[text, foreground, background]`, the colors curses indices.
+pub type CanvasRow = Vec<(String, u8, u8)>;
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CanvasComponent {
     #[serde(flatten)]
     pub head: Head,
     pub cols: usize,
-    pub rows: Vec<Vec<(String, u8, u8)>>,
+    pub rows: Vec<CanvasRow>,
 }
 
 /// The selection mark the native list prints before a row.

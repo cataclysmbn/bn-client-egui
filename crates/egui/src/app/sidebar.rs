@@ -112,6 +112,10 @@ impl<M: GameModel> App<M> {
                 crate::sidebar::rows(ui, &panel.id, rows, panel.id == "Health");
             }
             Body::Compass(directions) => self.compass(ui, directions),
+            Body::Drawn(drawing) => {
+                let room = egui::vec2(ui.available_width(), f32::INFINITY);
+                self.drawing(ui, (drawing.cols, &drawing.rows), room);
+            }
             Body::Log => {}
         }
     }

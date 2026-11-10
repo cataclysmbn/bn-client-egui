@@ -1,4 +1,4 @@
-//! The avatar's native sidebar, as values for the client to lay out.
+//! The avatar's sidebar: drawn by the engine, or the native one as values for the client to lay out.
 
 use super::*;
 
@@ -148,9 +148,32 @@ pub struct CompassDirection {
     pub creatures: Vec<CompassCreature>,
 }
 
+/// The avatar's sidebar: the one the engine draws itself, or the values of the native one for the client to lay out.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Sidebar {
+    Drawn(DrawnSidebar),
+    Native(Box<NativeSidebar>),
+}
+
+/// The sidebar as the engine draws it, on the side and in the columns the game's panel options give it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DrawnSidebar {
+    pub side: SidebarSide,
+    pub width: u32,
+    pub canvas: Drawing,
+}
+
+/// Rows of a drawing, `cols` cells wide.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Drawing {
+    pub cols: usize,
+    pub rows: Vec<CanvasRow>,
+}
+
 /// The native classic sidebar of the avatar: values and the labels its panels print. The client lays it out.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Sidebar {
+pub struct NativeSidebar {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<SidebarLayout>,
     pub limbs: Vec<SidebarLimb>,

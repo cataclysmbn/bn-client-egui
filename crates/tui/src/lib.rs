@@ -2,6 +2,7 @@
 
 mod component;
 
+use bn_client_core::colors::ColorMap;
 use bn_client_core::localise::{Value as Arg, tr, tr_format};
 use bn_client_core::protocol::{ItemListId, SidebarSide};
 use bn_client_core::sidebar::{self as native, Body};
@@ -53,6 +54,7 @@ fn panel_lines(panel: &native::Panel) -> usize {
         Body::Status(rows) => rows.len(),
         Body::Compass(directions) => directions.iter().map(|d| 1 + d.creatures.len()).sum(),
         Body::Log => 0,
+        Body::Drawn(drawing) => drawing.rows.len(),
     }
 }
 
@@ -318,7 +320,7 @@ impl<M: GameModel> TuiApp<M> {
         let (actions, items) = (areas[panels.len()], areas[panels.len() + 1]);
         self.draw_map(f, map);
         for (panel, area) in panels.iter().zip(areas.iter()) {
-            Self::draw_panel(f, *area, panel);
+            Self::draw_panel(f, *area, panel, self.model.colors());
         }
         self.draw_actions(f, actions);
         self.draw_items(f, items);
@@ -528,7 +530,7 @@ impl<M: GameModel> TuiApp<M> {
     }
 
     /// One panel of the sidebar under the engine's label.
-    fn draw_panel(f: &mut Frame, area: Rect, panel: &native::Panel) {
+    fn draw_panel(f: &mut Frame, area: Rect, panel: &native::Panel, colors: &ColorMap) {
         match &panel.body {
             Body::Status(rows) => Self::draw_status(f, area, &panel.label, rows),
             Body::Compass(directions) => {
@@ -552,6 +554,12 @@ impl<M: GameModel> TuiApp<M> {
                 );
             }
             Body::Log => {}
+            Body::Drawn(drawing) => {
+                f.render_widget(
+                    Paragraph::new(component::drawn_lines(&drawing.rows, colors)),
+                    area,
+                );
+            }
         }
     }
 

@@ -13,7 +13,7 @@
           "revision": "0"
         },
         "schema": {
-          "engine": "sha256:90d179e4365959f2",
+          "engine": "sha256:da62066ea3da3855",
           "client": "sha256:0000000000000000"
         }
       }
@@ -29,7 +29,7 @@
           "name": "contract-gen",
           "version": "1"
         },
-        "schema": "sha256:90d179e4365959f2",
+        "schema": "sha256:da62066ea3da3855",
         "capabilities": {
           "viewport": {
             "cols": 40,
@@ -61,7 +61,7 @@
           "cells_per_query": 4096,
           "screen_queue": 8
         },
-        "schema": "sha256:90d179e4365959f2",
+        "schema": "sha256:da62066ea3da3855",
         "locale": "en_US",
         "engine_locale": "en_US",
         "role": "controller"
@@ -1281,7 +1281,7 @@
           "cells_per_query": 4096,
           "screen_queue": 8
         },
-        "schema": "sha256:90d179e4365959f2",
+        "schema": "sha256:da62066ea3da3855",
         "locale": "en_US",
         "engine_locale": "en_US"
       },

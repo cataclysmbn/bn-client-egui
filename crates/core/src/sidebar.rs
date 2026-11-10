@@ -1,9 +1,9 @@
-//! The engine's classic sidebar values, laid out by the client as coloured lines.
+//! The engine's sidebar: its classic values laid out by the client as coloured lines, or its own drawing.
 
 use crate::colors::ColorMap;
 use crate::markup;
 use crate::model::{Cell, Rgb};
-use crate::protocol::{Avatar, Look, SidebarSide, SidebarText};
+use crate::protocol::{Avatar, Drawing, Look, Sidebar, SidebarSide, SidebarText};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Span {
@@ -94,7 +94,9 @@ impl Panels {
 }
 
 fn panels(avatar: &Avatar, colors: &ColorMap) -> Option<Panels> {
-    let side = avatar.sidebar.as_ref()?;
+    let Some(Sidebar::Native(side)) = &avatar.sidebar else {
+        return None;
+    };
     let span = |text: String, color: &str| Span {
         text,
         color: colors
@@ -266,6 +268,8 @@ pub enum Body {
     Log,
     /// The creatures in sight, by direction.
     Compass(Vec<Direction>),
+    /// The rows the engine draws, in its colours.
+    Drawn(Drawing),
 }
 
 /// The creatures toward one direction, nearest first.
@@ -314,9 +318,25 @@ impl Layout {
 }
 
 /// The avatar's sidebar laid out by its `layout`, or `None` from an engine that sends none. Panels the
-/// player switched off or the client cannot draw are left out. `cell` draws a creature's look.
+/// player switched off or the client cannot draw are left out. `cell` draws a creature's look. A sidebar the
+/// engine draws is its drawing over the message log.
 pub fn layout(avatar: &Avatar, colors: &ColorMap, cell: impl Fn(&Look) -> Cell) -> Option<Layout> {
-    let arrangement = avatar.sidebar.as_ref()?.layout.as_ref()?;
+    let arrangement = match avatar.sidebar.as_ref()? {
+        Sidebar::Drawn(drawn) => {
+            let panel = |body| Panel {
+                id: String::new(),
+                label: String::new(),
+                height: None,
+                body,
+            };
+            return Some(Layout {
+                side: drawn.side,
+                width: drawn.width,
+                panels: vec![panel(Body::Drawn(drawn.canvas.clone())), panel(Body::Log)],
+            });
+        }
+        Sidebar::Native(native) => native.layout.as_ref()?,
+    };
     let mut rows = panels(avatar, colors)?;
     let compass = || {
         avatar.compass.iter().flatten().map(|d| Direction {

@@ -639,19 +639,8 @@ impl<M: GameModel> Painter<'_, M> {
             Component::Grid(grid) => self.grid(f, grid, area),
             Component::Map(map) => self.map(f, map, area),
             Component::Canvas(canvas) => {
-                let runs = canvas.rows.iter().map(|row| {
-                    row.iter()
-                        .map(|(text, fg, bg)| {
-                            let style = Style::new().fg(color(self.colors.index(*fg)));
-                            let style = match bg {
-                                0 => style,
-                                bg => style.bg(color(self.colors.index(*bg))),
-                            };
-                            Span::styled(text.clone(), style)
-                        })
-                        .collect::<Vec<_>>()
-                });
-                self.centered(f, runs.map(Line::from).collect(), canvas.cols, area);
+                let lines = drawn_lines(&canvas.rows, self.colors);
+                self.centered(f, lines, canvas.cols, area);
             }
         }
     }
@@ -1239,4 +1228,22 @@ fn cell_text(row: &Row, at: usize, key: &str) -> String {
     row_column(row, at, key)
         .map(|c| c.value.shown())
         .unwrap_or_default()
+}
+
+/// The rows of an engine's drawing, each cell in its curses colours.
+pub(super) fn drawn_lines(
+    rows: &[bn_client_core::protocol::CanvasRow],
+    colors: &ColorMap,
+) -> Vec<Line<'static>> {
+    let cell = |(text, fg, bg): &(String, u8, u8)| {
+        let style = Style::new().fg(color(colors.index(*fg)));
+        let style = match bg {
+            0 => style,
+            bg => style.bg(color(colors.index(*bg))),
+        };
+        Span::styled(text.clone(), style)
+    };
+    rows.iter()
+        .map(|row| Line::from(row.iter().map(cell).collect::<Vec<_>>()))
+        .collect()
 }

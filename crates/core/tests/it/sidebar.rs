@@ -1,7 +1,7 @@
 use bn_client_core::Cell;
 use bn_client_core::Rgb;
 use bn_client_core::colors::ColorMap;
-use bn_client_core::protocol::Avatar;
+use bn_client_core::protocol::{Avatar, NativeSidebar, Sidebar};
 use bn_client_core::protocol::{LayoutPanel, SidebarSide};
 use bn_client_core::sidebar::{Body, Gauge, layout, lines};
 use serde_json::Value;
@@ -64,7 +64,7 @@ fn spans_use_the_native_colour_and_an_empty_span_keeps_its_place_but_prints_noth
             .find_map(|r| r.iter().position(|s| s.text == ":)"))
     };
     let mut calm = a.clone();
-    calm.sidebar.as_mut().unwrap().hunger.text = String::new();
+    native(&mut calm).hunger.text = String::new();
     assert_eq!(face_at(&a), face_at(&calm));
     assert!(face_at(&a).is_some());
 }
@@ -79,7 +79,7 @@ fn an_avatar_without_a_sidebar_has_no_lines() {
 #[test]
 fn every_label_is_the_engines_text() {
     let mut a = avatar();
-    let side = a.sidebar.as_mut().unwrap();
+    let side = native(&mut a);
     side.focus.label = "Konzentration".into();
     side.location.label = Some("Ort:".into());
     side.time.day_label = "Tag".into();
@@ -94,17 +94,17 @@ fn every_label_is_the_engines_text() {
 #[test]
 fn limb_health_is_drawn_from_the_engines_numbers() {
     let mut a = avatar();
-    let limb = &mut a.sidebar.as_mut().unwrap().limbs[0];
+    let limb = &mut native(&mut a).limbs[0];
     limb.hp = 27;
     assert!(texts(&a)[0].starts_with("HEAD |||.."));
-    a.sidebar.as_mut().unwrap().limbs[0].hp = 0;
+    native(&mut a).limbs[0].hp = 0;
     assert!(texts(&a)[0].starts_with("HEAD ....."));
 }
 
 #[test]
 fn a_limbs_bar_and_the_stamina_carry_the_engines_numbers() {
     let mut a = avatar();
-    let side = a.sidebar.as_mut().unwrap();
+    let side = native(&mut a);
     side.limbs[0].hp = 27;
     let (hp_max, stamina) = (side.limbs[0].hp_max, side.stamina.max);
     let gauges = lines(&a, &ColorMap::default())
@@ -125,7 +125,7 @@ fn a_limbs_bar_and_the_stamina_carry_the_engines_numbers() {
 #[test]
 fn underground_weather_has_no_label() {
     let mut a = avatar();
-    let side = a.sidebar.as_mut().unwrap();
+    let side = native(&mut a);
     side.weather.label = None;
     side.weather.text = "Underground".into();
     assert!(texts(&a).contains(&"Underground".to_string()));
@@ -133,7 +133,7 @@ fn underground_weather_has_no_label() {
 
 fn with_compass() -> Avatar {
     let mut a = example("avatar with creatures on the compass");
-    for p in &mut a.sidebar.as_mut().unwrap().layout.as_mut().unwrap().panels {
+    for p in &mut native(&mut a).layout.as_mut().unwrap().panels {
         p.enabled = true;
     }
     a
@@ -151,7 +151,7 @@ fn shown(a: &Avatar) -> bn_client_core::sidebar::Layout {
 #[test]
 fn the_layout_gives_the_side_the_width_and_the_enabled_panels_in_the_engines_order_and_words() {
     let mut a = with_compass();
-    let panels = &mut a.sidebar.as_mut().unwrap().layout.as_mut().unwrap().panels;
+    let panels = &mut native(&mut a).layout.as_mut().unwrap().panels;
     *panels = ["Weather", "Health", "Log", "Compass", "Location"]
         .iter()
         .map(|id| LayoutPanel {
@@ -180,15 +180,7 @@ fn a_panel_the_client_cannot_draw_or_the_player_switched_off_is_not_shown() {
     let labels = layout.panels.iter().map(|p| p.label.as_str());
     assert_eq!(labels.collect::<Vec<_>>(), ["Health", "Compass"]);
     let mut off = with_compass();
-    for p in &mut off
-        .sidebar
-        .as_mut()
-        .unwrap()
-        .layout
-        .as_mut()
-        .unwrap()
-        .panels
-    {
+    for p in &mut native(&mut off).layout.as_mut().unwrap().panels {
         p.enabled = p.id == "Health";
     }
     assert_eq!(shown(&off).panels.len(), 1);
@@ -197,7 +189,7 @@ fn a_panel_the_client_cannot_draw_or_the_player_switched_off_is_not_shown() {
 #[test]
 fn a_sidebar_without_a_layout_has_none() {
     let mut a = avatar();
-    a.sidebar.as_mut().unwrap().layout = None;
+    native(&mut a).layout = None;
     assert!(layout(&a, &ColorMap::default(), |_| Cell::default()).is_none());
 }
 
@@ -235,7 +227,7 @@ fn every_creature_is_drawn_from_its_look_whatever_its_attitude() {
 #[test]
 fn the_labels_layouts_split_the_health_rows_into_limbs_needs_stats_and_movement_panels() {
     let mut a = with_compass();
-    let panels = &mut a.sidebar.as_mut().unwrap().layout.as_mut().unwrap().panels;
+    let panels = &mut native(&mut a).layout.as_mut().unwrap().panels;
     *panels = ["Limbs", "Needs", "Stats", "Movement"]
         .iter()
         .map(|id| LayoutPanel {
@@ -298,4 +290,24 @@ fn the_avatar_lists_its_modes_with_the_value_each_holds_and_the_values_it_takes(
         ["on", "off"]
     );
     assert!(modes.iter().any(|m| m.id == "move_mode"));
+}
+
+#[test]
+fn a_sidebar_the_engine_draws_is_its_drawing_over_the_message_log() {
+    let a = example("avatar with a drawn sidebar");
+    let shown = shown(&a);
+    assert_eq!((shown.side, shown.width), (SidebarSide::Right, 44));
+    let Body::Drawn(drawing) = &shown.panels[0].body else {
+        panic!("{:?}", shown.panels[0].body);
+    };
+    assert_eq!((drawing.cols, drawing.rows.len()), (44, 50));
+    assert_eq!(shown.panels[1].body, Body::Log);
+    assert!(texts(&a).is_empty(), "no native values to lay out");
+}
+
+fn native(a: &mut Avatar) -> &mut NativeSidebar {
+    match a.sidebar.as_mut() {
+        Some(Sidebar::Native(side)) => side,
+        other => panic!("not a native sidebar: {other:?}"),
+    }
 }
