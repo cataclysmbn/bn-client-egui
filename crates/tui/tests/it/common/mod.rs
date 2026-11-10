@@ -4,7 +4,7 @@ use bn_client_core::protocol::{AffordanceRole, Component, InvokeArgs};
 use bn_client_core::transport::Profile;
 use bn_client_core::transport::{ScriptHandle, ScriptedTransport};
 use bn_client_core::watchdog::Watchdog;
-use bn_client_core::{EngineModel, GameModel};
+use bn_client_core::{EngineModel, FailureKind, GameModel};
 use bn_client_tui::TuiApp;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::{Value, json};
@@ -138,6 +138,8 @@ pub fn cpu_profile() -> Profile {
 pub fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineModel) -> bool) {
     let mut watchdog = Watchdog::live();
     while !done(model) {
+        let failure = model.failure().filter(|f| f.kind != FailureKind::Stalled);
+        assert!(failure.is_none(), "waiting for {what}: {failure:?}");
         assert!(
             !watchdog.expired(model.received()),
             "timed out waiting for {what}: {:?}",

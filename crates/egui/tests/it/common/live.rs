@@ -6,7 +6,7 @@ use bn_client_egui::protocol::InvokeArgs;
 use bn_client_egui::protocol::{AffordanceRole, Component, Row};
 use bn_client_egui::transport::{Profile, StdioTransport, game_root};
 use bn_client_egui::watchdog::Watchdog;
-use bn_client_egui::{App, EngineModel, GameModel};
+use bn_client_egui::{App, EngineModel, FailureKind, GameModel};
 use eframe::egui;
 use egui_kittest::Harness;
 use std::path::PathBuf;
@@ -126,6 +126,12 @@ pub fn tiled<'a>(name: &str, size: egui::Vec2) -> H<'a> {
 pub fn run_until(h: &mut H, what: &str, secs: u64, mut done: impl FnMut(&H) -> bool) {
     let mut watchdog = Watchdog::new(Duration::from_secs(secs), Duration::from_secs(900));
     while !done(h) {
+        let failure = h
+            .state()
+            .model
+            .failure()
+            .filter(|f| f.kind != FailureKind::Stalled);
+        assert!(failure.is_none(), "{what}: {failure:?}");
         assert!(
             !watchdog.expired(h.state().model.received()),
             "timed out: {what}; {:?}; {:?}",

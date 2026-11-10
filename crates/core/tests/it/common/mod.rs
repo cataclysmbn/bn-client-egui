@@ -3,7 +3,7 @@ use bn_client_core::interaction::Interaction;
 use bn_client_core::protocol::{AffordanceRole, Component, InvokeArgs, Row};
 use bn_client_core::transport::{ScriptHandle, ScriptedTransport};
 use bn_client_core::watchdog::Watchdog;
-use bn_client_core::{EngineModel, GameModel, interaction};
+use bn_client_core::{EngineModel, FailureKind, GameModel, interaction};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -75,6 +75,8 @@ pub fn step(model: &mut EngineModel, dx: i32, dy: i32) -> bool {
 pub fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineModel) -> bool) {
     let mut watchdog = Watchdog::live();
     while !done(model) {
+        let failure = model.failure().filter(|f| f.kind != FailureKind::Stalled);
+        assert!(failure.is_none(), "waiting for {what}: {failure:?}");
         assert!(
             !watchdog.expired(model.received()),
             "timed out waiting for {what}: {:?} {:?} {:?}",

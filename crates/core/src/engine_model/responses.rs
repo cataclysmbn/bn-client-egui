@@ -140,17 +140,29 @@ impl EngineModel {
 
     fn subscribed(&mut self, result: Result<Value, RpcError>) {
         self.mark("subscribed");
-        self.subscribing = false;
         match result.map(serde_json::from_value::<Snapshot>) {
             Ok(Ok(s)) => {
+                self.subscribing = false;
                 if let Some(catalogue) = Catalogue::load_all(&s.catalogues) {
                     self.catalogue = Some(Arc::new(catalogue));
                     localise::install(self.catalogue.clone());
                 }
                 self.replica.begin(s)
             }
-            Ok(Err(e)) => self.tell(tr_format("Bad snapshot: %s", &[Arg::Text(e.to_string())])),
-            Err(e) => self.report_failure(&reason_of(&e)),
+            // A world this client cannot read reads the same on every subscribe: the session ends here, still
+            // marked subscribing so nothing asks again.
+            Ok(Err(e)) => {
+                self.failure = Some(Failure {
+                    kind: FailureKind::Incompatible,
+                    message: tr_format("Bad snapshot: %s", &[Arg::Text(e.to_string())]),
+                    stderr: self.transport.stderr_tail(),
+                    engine: self.engine.clone(),
+                });
+            }
+            Err(e) => {
+                self.subscribing = false;
+                self.report_failure(&reason_of(&e));
+            }
         }
     }
 
