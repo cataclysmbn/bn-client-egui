@@ -1,6 +1,7 @@
 //! The right-hand sidebar, like the native Tiles one: status contents on top, the message log below.
 
 use super::App;
+use super::component::drawing_row_id;
 use crate::a11y;
 use crate::display::Display;
 use bn_client_core::localise::tr;
@@ -45,11 +46,27 @@ impl<M: GameModel> App<M> {
         };
         // The status scrolls only when even the least log and item lists leave it too little room.
         let room = ui.available_height() - least_log - MIN_LIST - 2.0 * PANEL_GAP;
-        egui::ScrollArea::vertical()
+        // An engine drawing shows whole rows only: the area ends between two of them and scrolls by a row.
+        let drawn =
+            layout.is_some_and(|l| l.panels.iter().any(|p| matches!(p.body, Body::Drawn(_))));
+        let row = ui
+            .data(|d| d.get_temp::<f32>(drawing_row_id()))
+            .filter(|r| drawn && *r > 0.0);
+        let height = room.max(MIN_LIST);
+        let height = row.map_or(height, |r| (height / r).floor().max(1.0) * r);
+        let output = egui::ScrollArea::vertical()
             .id_salt("status")
-            .max_height(room.max(MIN_LIST))
+            .max_height(height)
             .auto_shrink([false, true])
             .show(ui, |ui| self.sidebar_panels(ui, layout));
+        let mut state = output.state;
+        let settled = !ui.input(|i| i.pointer.any_down());
+        let top = row.map(|r| (state.offset.y / r).round() * r);
+        if let Some(top) = top.filter(|t| settled && (t - state.offset.y).abs() > 0.5) {
+            state.offset.y = top;
+            state.store(ui.ctx(), output.id);
+            ui.ctx().request_repaint();
+        }
         let rest = ui.available_height() - PANEL_GAP;
         let log_height = match log {
             true => self.log_height.unwrap_or(rest * (1.0 - ITEM_SHARE)),

@@ -4,6 +4,11 @@
 use super::*;
 use unicode_width::UnicodeWidthChar;
 
+/// Where `drawing` leaves the height of its rows, for a panel that scrolls it by whole rows.
+pub(in crate::app) fn drawing_row_id() -> egui::Id {
+    egui::Id::new("drawing_row")
+}
+
 impl<M: GameModel> App<M> {
     pub(super) fn text_block(&self, ui: &mut egui::Ui, block: &TextBlock) {
         let (font, wrap) = match block.role {
@@ -90,6 +95,7 @@ impl<M: GameModel> App<M> {
                 .painter()
                 .layout_no_wrap("0".into(), font.clone(), egui::Color32::WHITE)
                 .size();
+            ui.data_mut(|d| d.insert_temp(drawing_row_id(), cell.y));
             for row in rows {
                 let (rect, response) = ui.allocate_exact_size(
                     egui::vec2(cols as f32 * cell.x, cell.y),

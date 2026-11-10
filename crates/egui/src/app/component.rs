@@ -21,6 +21,7 @@ mod screen;
 mod tabs;
 mod target;
 mod text;
+pub(super) use text::drawing_row_id;
 mod workspace;
 
 use super::input::{self, KeyWindow};
