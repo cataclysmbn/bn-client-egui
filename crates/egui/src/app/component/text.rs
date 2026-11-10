@@ -2,6 +2,7 @@
 //! cells (`canvas`).
 
 use super::*;
+use unicode_width::UnicodeWidthChar;
 
 impl<M: GameModel> App<M> {
     pub(super) fn text_block(&self, ui: &mut egui::Ui, block: &TextBlock) {
@@ -85,33 +86,47 @@ impl<M: GameModel> App<M> {
         // The rows touch; what follows the canvas keeps the theme's spacing.
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
+            let cell = ui
+                .painter()
+                .layout_no_wrap("0".into(), font.clone(), egui::Color32::WHITE)
+                .size();
             for row in rows {
-                let mut job = egui::text::LayoutJob::default();
+                let (rect, response) = ui.allocate_exact_size(
+                    egui::vec2(cols as f32 * cell.x, cell.y),
+                    egui::Sense::hover(),
+                );
+                response.widget_info(|| {
+                    let text: String = row.iter().map(|(text, ..)| text.as_str()).collect();
+                    egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text)
+                });
+                // Every glyph sits in its own cells, whatever width its font draws it: a column stays a column.
+                let painter = ui.painter();
+                let mut column = 0;
                 for (text, fg, bg) in row {
-                    job.append(
-                        text,
-                        0.0,
-                        egui::TextFormat {
-                            color: ink(*fg, *bg),
-                            background: if *bg == 0 {
-                                egui::Color32::TRANSPARENT
-                            } else {
-                                paint(*bg)
-                            },
-                            font_id: font.clone(),
-                            ..Default::default()
-                        },
-                    );
+                    let start = column;
+                    let mut cells = Vec::new();
+                    for glyph in text.chars() {
+                        let width = glyph.width().unwrap_or(1);
+                        cells.push((glyph, column, width));
+                        column += width;
+                    }
+                    let at = |column: usize| rect.min.x + column as f32 * cell.x;
+                    if *bg != 0 {
+                        let fill =
+                            egui::Rect::from_x_y_ranges(at(start)..=at(column), rect.y_range());
+                        painter.rect_filled(fill, 0.0, paint(*bg));
+                    }
+                    for (glyph, column, width) in cells.into_iter().filter(|c| c.0 != ' ') {
+                        let galley =
+                            painter.layout_no_wrap(glyph.to_string(), font.clone(), ink(*fg, *bg));
+                        let room = width as f32 * cell.x;
+                        let place = egui::Rect::from_min_size(
+                            egui::pos2(at(column), rect.min.y),
+                            egui::vec2(room, cell.y),
+                        );
+                        painter.galley(place.min, galley, egui::Color32::WHITE);
+                    }
                 }
-                // An empty row keeps its height.
-                if row.is_empty() {
-                    job.append(
-                        " ",
-                        0.0,
-                        egui::TextFormat::simple(font.clone(), egui::Color32::BLACK),
-                    );
-                }
-                ui.add(egui::Label::new(job).wrap_mode(egui::TextWrapMode::Extend));
             }
         });
     }
