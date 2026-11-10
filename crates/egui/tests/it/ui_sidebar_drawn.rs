@@ -60,3 +60,36 @@ fn a_drawn_sidebar_taller_than_the_window_never_cuts_a_row() {
         assert_eq!(hidden(&h), vec![], "{width}x{height}");
     }
 }
+
+#[test]
+fn a_drawn_sidebar_keeps_its_rows_whole_under_a_canvas_screen_of_a_bigger_font() {
+    let (t, script) = session();
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1000.0, 500.0))
+        .build_ui_state(
+            |ui, app: &mut App<EngineModel>| app.show(ui),
+            App::new(EngineModel::new(Box::new(t))),
+        );
+    h.run_steps(3);
+    let mut event = fixture("events_41_walk");
+    let mut avatar = example("avatar with creatures on the compass");
+    let rows = (0..60)
+        .map(|n| json!([[format!("row{n:02}"), 7, 0]]))
+        .collect::<Vec<_>>();
+    avatar["sidebar"] = json!({"side": "right", "width": 50, "canvas": {"cols": 50, "rows": rows}});
+    event["params"]["events"][0]["changes"]["avatar"] = avatar;
+    script.push(event);
+    h.run_steps(4);
+    let map = fixture("subscribe_result")["result"]["interaction"]["stack"][0].clone();
+    let screen = json!({"screen_id": "screen:9", "role": "dialog", "title": "Big",
+        "root": {"id": "canvas", "kind": "canvas", "cols": 4, "rows": [[["big", 15, 0]]]},
+        "refresh_ms": 100, "affordances": []});
+    script.push(json!({"jsonrpc": "2.0", "method": "bn.events", "params": {"epoch": "e7f3", "events": [{
+        "sequence": "42", "revision": "33", "type": "interaction.changed", "changes": {"interaction": {
+        "boundary_id": "b:60",
+        "readiness": {"phase": "playing", "game_ready": true, "accepts_interaction_commands": true,
+            "accepts_registered_actions": true},
+        "actions": [], "stack": [map, screen]}}}]}}));
+    h.run_steps(8);
+    assert_eq!(hidden(&h), vec![]);
+}
