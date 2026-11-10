@@ -289,10 +289,18 @@ pub fn way_out(model: &EngineModel) -> Option<String> {
     .map(|a| a.id.clone())
 }
 
-/// Closes a debug message the engine shows over the map, once no command is in flight.
+/// Closes a debug message the engine shows over the map, once no command is in flight: it offers only a list
+/// of choices, and a player picks Continue.
 pub fn close_debug_message(model: &mut EngineModel) {
     let debug = model.screens().last().and_then(|s| s.context.as_deref()) == Some("DEBUG_MSG");
-    if let Some(id) = way_out(model).filter(|_| debug && !model.busy()) {
-        let _ = model.invoke_affordance(&id, InvokeArgs::default());
+    if !debug || model.busy() {
+        return;
+    }
+    if let Some((list, row)) = row_labelled(model, "Continue") {
+        let args = InvokeArgs {
+            row: Some(row.id.clone()),
+            ..Default::default()
+        };
+        let _ = model.invoke_affordance(&format!("bn:choose:{list}"), args);
     }
 }
