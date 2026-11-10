@@ -12,7 +12,7 @@ fn start_square() -> Pos {
             |ui, app: &mut App<EngineModel>| app.show(ui),
             App::new(EngineModel::new(Box::new(english_transport()))),
         );
-    new_game(&mut h, "new_game:play_now");
+    new_game(&mut h, "Play Now!");
     let (origin, at) = (h.state().model.origin(), h.state().model.player());
     Pos {
         x: origin.x + at.x,

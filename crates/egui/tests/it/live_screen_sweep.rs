@@ -155,8 +155,7 @@ fn sweep(size: egui::Vec2) {
         .with_settings(settings)
         .with_root(root);
     let mut h = crate::common::shot_harness(size, app);
-    choose(&mut h, "menu:tab", "new_game");
-    choose(&mut h, "menu:entry", "new_game:play_now");
+    crate::common::live::main_menu_entry(&mut h, "n", "Play Now!");
     assert!(run_until(&mut h, "the map", 600, |h| h
         .state()
         .model

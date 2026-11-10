@@ -33,11 +33,11 @@ fn start() -> EngineModel {
     let mut model = EngineModel::new(Box::new(transport));
     wait_for(&mut model, "subscription", |m| m.live());
     // Startup prompts close with their way out.
-    while crate::common::main_menu_tabs(&model).is_empty() {
+    while !crate::common::on_main_menu(&model) {
         wait_for(&mut model, "a screen", |m| {
-            crate::common::way_out(m).is_some() || !crate::common::main_menu_tabs(m).is_empty()
+            crate::common::way_out(m).is_some() || crate::common::on_main_menu(m)
         });
-        if !crate::common::main_menu_tabs(&model).is_empty() {
+        if crate::common::on_main_menu(&model) {
             break;
         }
         settled(&mut model, "the previous command");
@@ -51,7 +51,7 @@ fn start() -> EngineModel {
 
 /// Opens a Settings entry whose screen is made of components, once it is on top.
 fn open_screen(model: &mut EngineModel, entry: &str, ctx: &str) {
-    crate::common::main_menu_tab(model, "settings");
+    crate::common::main_menu_tab(model, "t");
     crate::common::main_menu_entry(model, entry);
     wait_for(model, ctx, |m| top_context(m) == ctx);
 }
@@ -106,15 +106,12 @@ fn cell(model: &EngineModel, list: &str, id: &str, key: &str) -> String {
 fn quit(model: &mut EngineModel) {
     invoke(model, "QUIT", None, None);
     wait_for(model, "the main menu or the save question", |m| {
-        !crate::common::main_menu_tabs(m).is_empty()
-            || crate::common::row_labelled(m, "Yes").is_some()
+        crate::common::on_main_menu(m) || crate::common::row_labelled(m, "Yes").is_some()
     });
-    if crate::common::main_menu_tabs(model).is_empty() {
+    if !crate::common::on_main_menu(model) {
         crate::common::choose_label(model, "Yes");
     }
-    wait_for(model, "the main menu", |m| {
-        !crate::common::main_menu_tabs(m).is_empty()
-    });
+    wait_for(model, "the main menu", crate::common::on_main_menu);
 }
 
 /// Answers the text entry on top of the screen with `text`, through its confirming affordance.
@@ -144,7 +141,7 @@ fn live_rule_screens_add_edit_move_and_remove_rules() {
 
     // Auto pickup: add a rule, type its pattern, add a second, move it up, switch it to exclude, remove it.
     // Every rule is named by the id the session gave it, which a move keeps.
-    open_screen(&mut model, "settings:autopickup", "AUTO_PICKUP");
+    open_screen(&mut model, "Autopickup", "AUTO_PICKUP");
     invoke(&mut model, "ADD_RULE", None, None);
     type_text(&mut model, "*knife*");
     assert_eq!(top_context(&model), "AUTO_PICKUP");
@@ -172,7 +169,7 @@ fn live_rule_screens_add_edit_move_and_remove_rules() {
     quit(&mut model);
 
     // Safe mode: an empty rule is added, its pattern typed, its list kind switched, the rule removed.
-    open_screen(&mut model, "settings:safemode", "SAFEMODE");
+    open_screen(&mut model, "Safemode", "SAFEMODE");
     invoke(&mut model, "ADD_RULE", None, None);
     let rule = ids_of(&model, "safemode:rules").remove(0);
     invoke(&mut model, "safemode:edit", Some(&rule), None);
@@ -199,7 +196,7 @@ fn live_distraction_and_color_managers_are_driven_by_their_affordances_by_id() {
 
     // Distractions: a distraction is switched off by its row, kept when the screen is left, and shown after a
     // restart of the screen.
-    open_screen(&mut model, "settings:distractions", "DISTRACTION_MANAGER");
+    open_screen(&mut model, "Distractions", "DISTRACTION_MANAGER");
     assert_eq!(top_context(&model), "DISTRACTION_MANAGER");
     let distractions = rows_of(&model, "distractions:items");
     assert!(distractions.len() >= 8 && distractions.iter().all(|r| r.toggled == Some(true)));
@@ -210,7 +207,7 @@ fn live_distraction_and_color_managers_are_driven_by_their_affordances_by_id() {
         "Disabled"
     );
     quit(&mut model);
-    open_screen(&mut model, "settings:distractions", "DISTRACTION_MANAGER");
+    open_screen(&mut model, "Distractions", "DISTRACTION_MANAGER");
     let again = rows_of(&model, "distractions:items");
     assert_eq!(again[1].toggled, Some(false));
     assert_eq!(again[0].toggled, Some(true));
@@ -218,7 +215,7 @@ fn live_distraction_and_color_managers_are_driven_by_their_affordances_by_id() {
 
     // Colors: the custom color of the invert column is set through the editor beside the list, by the names of
     // the colors, and kept by the save the screen asks for when it is left.
-    open_screen(&mut model, "settings:colors", "COLORS");
+    open_screen(&mut model, "Colors", "COLORS");
     let colors = rows_of(&model, "colors:items");
     let (first, second) = (colors[0].clone(), colors[1].clone());
     assert_eq!(
@@ -245,7 +242,7 @@ fn live_distraction_and_color_managers_are_driven_by_their_affordances_by_id() {
         top_context(m) == "COLORS"
     });
     quit(&mut model);
-    open_screen(&mut model, "settings:colors", "COLORS");
+    open_screen(&mut model, "Colors", "COLORS");
     assert_eq!(
         cell(&model, "colors:items", &second.id, "invert_custom"),
         name

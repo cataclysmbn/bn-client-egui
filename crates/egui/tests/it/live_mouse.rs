@@ -97,7 +97,7 @@ fn start<'a>(entry: &str) -> H<'a> {
 #[test]
 #[ignore = "requires BN_ENGINE pointing at an engine binary"]
 fn the_toolbar_the_square_menu_and_the_inventory_by_mouse() {
-    let mut h = start("new_game:play_now_default");
+    let mut h = start("Play Now!  (Default Scenario)");
 
     // The bar is the engine's: one button per published shortcut, named as the engine names it.
     let shortcuts = h.state().model.shortcuts();
@@ -275,7 +275,7 @@ fn shoot_menu(h: &mut H, at: Pos, name: &str) {
 #[test]
 #[ignore = "requires BN_ENGINE pointing at an engine binary"]
 fn the_square_menu_on_a_person_and_on_vehicle_controls_beside_the_avatar() {
-    let mut h = start("new_game:play_now_default");
+    let mut h = start("Play Now!  (Default Scenario)");
 
     // A person from the debug menu, then the menu of the square it stands on.
     assert!(h.state_mut().model.invoke_action("debug"));
@@ -348,7 +348,7 @@ fn the_square_menu_on_a_person_and_on_vehicle_controls_beside_the_avatar() {
 #[test]
 #[ignore = "requires BN_ENGINE pointing at an engine binary"]
 fn the_vehicle_screen_draws_its_parts_with_the_tileset() {
-    let mut h = start("new_game:play_now_default");
+    let mut h = start("Play Now!  (Default Scenario)");
     assert!(h.state_mut().model.invoke_action("debug"));
     pick(&mut h, "Spawning");
     pick(&mut h, "Spawn a vehicle");

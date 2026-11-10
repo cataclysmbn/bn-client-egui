@@ -2770,7 +2770,7 @@ fn the_map_editor_makes_a_nested_chunk_and_moves_a_legend_into_a_palette() {
 #[test]
 #[ignore = "requires BN_ENGINE pointing at an engine binary"]
 fn the_toolbar_offers_the_map_editor_in_game_only_with_the_debug_trait() {
-    use crate::live_editor::{invoke, row, text};
+    use crate::live_editor::{invoke, text};
     use bn_client_egui::protocol::{InvokeArgs, ScreenRole};
     let sizes = [(1280.0, 800.0), (1920.0, 1080.0)];
     let dir = crate::common::scratch("walk");
@@ -2778,8 +2778,7 @@ fn the_toolbar_offers_the_map_editor_in_game_only_with_the_debug_trait() {
     let (mut h, _root) = start(&dir);
     h.set_size(egui::vec2(1280.0, 800.0));
     rest(&mut h);
-    invoke(&mut h, "menu:tab", row("new_game"));
-    invoke(&mut h, "menu:entry", row("new_game:play_now_default"));
+    crate::common::live::main_menu_entry(&mut h, "n", "Play Now!  (Default Scenario)");
     run_until(&mut h, "the map", 900, |h| h.state().model.size().x > 0);
     run_until(&mut h, "the settled game", 300, |h| {
         on_map(h.state().model.screens()) && !h.state().model.busy()

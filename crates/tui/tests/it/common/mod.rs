@@ -5,6 +5,8 @@ use bn_client_core::transport::Profile;
 use bn_client_core::transport::{ScriptHandle, ScriptedTransport};
 use bn_client_core::watchdog::Watchdog;
 use bn_client_core::{EngineModel, GameModel};
+use bn_client_tui::TuiApp;
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::{Value, json};
 
 pub fn fixture(name: &str) -> Value {
@@ -146,35 +148,51 @@ pub fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&Engin
     }
 }
 
-/// Runs `affordance` of the main menu on the row `row` (a tab or an entry, by id) once the menu offers it and
-/// no command is in flight, then waits for the command to finish.
-pub fn main_menu(model: &mut EngineModel, affordance: &str, row: &str) {
-    wait_for(model, affordance, |m| {
-        !m.busy()
-            && m.screens()
-                .last()
-                .is_some_and(|s| s.affordances.iter().any(|a| a.id == affordance))
-    });
-    let args = InvokeArgs {
-        row: Some(row.into()),
-        ..Default::default()
-    };
-    model
-        .invoke_affordance(affordance, args)
-        .unwrap_or_else(|e| panic!("{affordance} on {row}: {e:?}"));
-    wait_for(model, row, |m| !m.busy());
+/// Whether the main menu is the top screen.
+pub fn on_main_menu(model: &EngineModel) -> bool {
+    model.screens().last().and_then(|s| s.context.as_deref()) == Some("MAIN_MENU")
 }
 
-/// The ids of the main menu's tabs, empty while the menu is not on top.
-pub fn main_menu_tabs(model: &EngineModel) -> Vec<String> {
-    let tabs = model
-        .screens()
-        .last()
-        .and_then(|s| s.root.as_ref()?.find("menu:tabs"));
-    match tabs {
-        Some(Component::Tabs(tabs)) => tabs.tabs.iter().map(|t| t.id.clone()).collect(),
-        _ => vec![],
+/// The line of the main menu's drawing that holds its cursor.
+fn main_menu_cursor(model: &EngineModel) -> Option<String> {
+    match model.screens().last()?.root.as_ref()? {
+        Component::Canvas(canvas) => canvas
+            .rows
+            .iter()
+            .map(|row| row.iter().map(|cell| cell.0.as_str()).collect::<String>())
+            .find(|line| line.contains('»')),
+        _ => None,
     }
+}
+
+/// Presses `code` in the app once no command is in flight, and waits for what it runs to finish.
+fn press(app: &mut TuiApp<EngineModel>, code: KeyCode) {
+    wait_for(&mut app.model, "the previous command", |m| !m.busy());
+    app.handle_key(KeyEvent::new(code, KeyModifiers::NONE));
+    wait_for(&mut app.model, "the key", |m| !m.busy());
+}
+
+/// Picks the entry labelled `label` of the main menu's tab with the hotkey `tab` with the keys a player presses:
+/// the tab's hotkey, the arrows until the cursor is on the entry, then Enter. Does not wait for what it runs.
+pub fn main_menu_entry(app: &mut TuiApp<EngineModel>, tab: char, label: &str) {
+    wait_for(&mut app.model, "the main menu", |m| {
+        on_main_menu(m) && !m.busy()
+    });
+    press(app, KeyCode::Char(tab));
+    let mut key = KeyCode::Down;
+    for _ in 0..30 {
+        let at = main_menu_cursor(&app.model);
+        if at.as_deref().is_some_and(|l| l.contains(label)) {
+            app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+            return;
+        }
+        press(app, key);
+        // The cursor stops at the end of a list that does not wrap; it then goes back up.
+        if main_menu_cursor(&app.model) == at {
+            key = KeyCode::Up;
+        }
+    }
+    panic!("the main menu lists no {label}");
 }
 
 /// Whether a screen other than the map takes the input: the engine has sent a stack and its top is no map.

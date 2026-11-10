@@ -44,7 +44,7 @@ fn shown(h: &H) -> String {
 #[ignore = "needs BN_ENGINE and a Vulkan adapter"]
 fn the_item_spawner_spawns_the_chosen_item_and_says_so() {
     let mut h = client((1290.0, 830.0));
-    new_game(&mut h, "new_game:play_now_default");
+    new_game(&mut h, "Play Now!  (Default Scenario)");
     assert!(h.state_mut().model.invoke_action("debug"));
     run_until(&mut h, "the debug menu", 60, |h| {
         !h.state().model.busy() && h.query_by_label_contains("Spawning").is_some()

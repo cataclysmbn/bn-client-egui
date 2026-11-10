@@ -9,7 +9,6 @@ use bn_client_egui::watchdog::Watchdog;
 use bn_client_egui::{App, EngineModel, GameModel};
 use eframe::egui;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
 use std::time::Duration;
 
 type H<'a> = Harness<'a, App<EngineModel>>;
@@ -31,17 +30,6 @@ fn settle(h: &mut H, steps: usize) {
         h.run_steps(1);
         std::thread::sleep(Duration::from_millis(50));
     }
-}
-
-fn click_settled(h: &mut H, label: &str) {
-    let mut seen = None;
-    while seen != Some(h.get_by_label(label).rect()) {
-        seen = Some(h.get_by_label(label).rect());
-        h.run_steps(2);
-    }
-    // A list row runs on a double click.
-    let at = h.get_by_label(label).rect().center();
-    crate::common::double_click(h, at);
 }
 
 /// Whether the log names one of the files the pack has for an effect.
@@ -81,7 +69,7 @@ fn the_menu_and_walking_play_the_engines_sound_pack() {
             App::new(EngineModel::new(Box::new(transport))),
         );
     run_until(&mut h, "the main menu", 90, |h| {
-        h.query_by_label("Tutorial").is_some()
+        crate::common::live::on_main_menu(&h.state().model)
     });
     let soundpack = h
         .state()
@@ -96,10 +84,10 @@ fn the_menu_and_walking_play_the_engines_sound_pack() {
         h.key_press(key);
         settle(&mut h, 10);
     }
-    click_settled(&mut h, "Tutorial");
+    crate::common::live::main_menu_entry(&mut h, "n", "Tutorial");
     run_until(&mut h, "the tutorial", 300, |h| {
         h.state().model.command().is_some_and(|c| {
-            c.target.as_deref() == Some("menu:entry") && c.finished && c.stage == "done"
+            c.target.as_deref() == Some("CONFIRM") && c.finished && c.stage == "done"
         })
     });
     // Lessons pop up on the way; the walk goes on past them.
@@ -186,7 +174,7 @@ fn a_double_click_on_a_locked_door_plays_the_error_sound() {
             App::new(EngineModel::new(Box::new(transport))),
         );
     let pack = SoundPack::load(&soundpack_of(&mut h)).expect("the sound pack loads");
-    crate::common::live::new_game(&mut h, "new_game:play_now");
+    crate::common::live::new_game(&mut h, "Play Now!");
     crate::common::live::dismiss_popups(&mut h);
     // The mod builds the door at the first turn.
     for _ in 0..2 {
@@ -230,7 +218,7 @@ fn a_double_click_on_a_locked_door_plays_the_error_sound() {
 /// The sound pack the engine's hello names, once the main menu is up.
 fn soundpack_of(h: &mut H) -> std::path::PathBuf {
     run_until(h, "the main menu", 90, |h| {
-        h.query_by_label("Tutorial").is_some()
+        crate::common::live::on_main_menu(&h.state().model)
     });
     (h.state().model.soundpack()).expect("the hello names a sound pack")
 }

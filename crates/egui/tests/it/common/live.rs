@@ -272,14 +272,58 @@ pub fn dismiss_popups(h: &mut H) {
     );
 }
 
-/// The main menu's new game `entry`, played until the map shows and its pop-ups are closed.
-pub fn new_game(h: &mut H, entry: &str) {
-    run_until(h, "the main menu", 120, |h| {
-        (h.state().model.screens().last())
-            .is_some_and(|s| s.affordances.iter().any(|a| a.id == "menu:entry"))
+/// The entry the main menu's cursor is on, as drawn.
+fn main_menu_cursor(model: &EngineModel) -> Option<String> {
+    let Component::Canvas(canvas) = model.screens().last()?.root.as_ref()? else {
+        return None;
+    };
+    canvas.rows.iter().find_map(|row| {
+        let line = row.iter().map(|cell| cell.0.as_str()).collect::<String>();
+        let (_, entry) = line.split_once('»')?;
+        Some(
+            entry
+                .trim_matches(|c: char| c == '│' || c.is_whitespace())
+                .to_string(),
+        )
+    })
+}
+
+/// Frames until the command the last key sent is done.
+fn key_done(h: &mut H) {
+    h.run_steps(1);
+    run_until(h, "the key", 180, |h| !h.state().model.busy());
+    h.run_steps(1);
+}
+
+/// Picks the entry `label` of the main menu's tab with the hotkey `tab` with the keys a player presses: the tab's
+/// hotkey, the arrows until the cursor is on the entry, then Enter. Does not wait for what it runs.
+pub fn main_menu_entry(h: &mut H, tab: &str, label: &str) {
+    run_until(h, "the main menu", 180, |h| {
+        on_main_menu(&h.state().model) && !h.state().model.busy()
     });
-    choose(h, "menu:tab", "new_game");
-    choose(h, "menu:entry", entry);
+    h.run_steps(1);
+    h.event(egui::Event::Text(tab.into()));
+    key_done(h);
+    let mut key = egui::Key::ArrowDown;
+    for _ in 0..30 {
+        let at = main_menu_cursor(&h.state().model);
+        if at.as_deref() == Some(label) {
+            h.key_press(egui::Key::Enter);
+            return h.run_steps(1);
+        }
+        h.key_press(key);
+        key_done(h);
+        // The cursor stops at the end of a list that does not wrap; it then goes back up.
+        if main_menu_cursor(&h.state().model) == at {
+            key = egui::Key::ArrowUp;
+        }
+    }
+    panic!("the main menu lists no {label}");
+}
+
+/// The main menu's New Game entry `label`, played until the map shows and its pop-ups are closed.
+pub fn new_game(h: &mut H, label: &str) {
+    main_menu_entry(h, "n", label);
     run_until(h, "the map", 900, |h| h.state().model.size().x > 0);
     run_until(h, "the settled game", 300, |h| !h.state().model.busy());
     dismiss_popups(h);
@@ -326,9 +370,9 @@ pub fn in_screen(model: &EngineModel) -> bool {
     !model.screens().is_empty() && !on_map(model.screens())
 }
 
-/// Whether the screen on top is the main menu: it offers the `menu:entry` affordance.
+/// Whether the screen on top is the main menu.
 pub fn on_main_menu(model: &EngineModel) -> bool {
-    (model.screens().last()).is_some_and(|s| s.affordances.iter().any(|a| a.id == "menu:entry"))
+    model.screens().last().and_then(|s| s.context.as_deref()) == Some("MAIN_MENU")
 }
 
 /// Whether the screen on top says `text` anywhere in its components.

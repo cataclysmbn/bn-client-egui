@@ -1,6 +1,5 @@
 //! Per-step and start-up latency against a real engine:
 //! `BN_ENGINE=... cargo test --release --test it live_latency:: -- --ignored --nocapture`
-use bn_client_core::protocol::InvokeArgs;
 use bn_client_core::transport::StdioTransport;
 use bn_client_core::watchdog::Watchdog;
 use bn_client_core::{EngineModel, GameModel};
@@ -44,28 +43,6 @@ fn pump(model: &mut EngineModel, what: &str, done: impl Fn(&EngineModel) -> bool
     }
 }
 
-/// Whether the screen on top offers `affordance`.
-fn offers(model: &EngineModel, affordance: &str) -> bool {
-    model
-        .screens()
-        .last()
-        .is_some_and(|s| s.affordances.iter().any(|a| a.id == affordance))
-}
-
-/// Runs `affordance` of the main menu on `row` once the menu offers it, and says when it was sent.
-fn submit(model: &mut EngineModel, affordance: &str, row: &str) -> Instant {
-    pump(model, row, |m| !m.busy() && offers(m, affordance));
-    let t = Instant::now();
-    let args = InvokeArgs {
-        row: Some(row.into()),
-        ..Default::default()
-    };
-    model
-        .invoke_affordance(affordance, args)
-        .expect("submitted");
-    t
-}
-
 fn ms(a: Instant, b: Instant) -> f64 {
     b.saturating_duration_since(a).as_secs_f64() * 1000.0
 }
@@ -85,7 +62,7 @@ fn measure_startup_and_steps() {
         let _ = tx.lock().unwrap().send(());
     }));
     WAKE.set(Mutex::new(rx)).ok();
-    pump(&mut model, "menu", |m| offers(m, "menu:tab"));
+    pump(&mut model, "menu", crate::common::on_main_menu);
     let trace = model.take_trace();
     let at = |name: &str| {
         trace
@@ -104,12 +81,13 @@ fn measure_startup_and_steps() {
         "subscribed -> main menu   {:8.0} ms",
         ms(at("subscribed"), t_menu)
     );
-    let t = submit(&mut model, "menu:tab", "new_game");
-    let t_sub = pump(&mut model, "world menu", |m| {
-        !m.busy() && offers(m, "menu:entry")
-    });
-    println!("New Game -> world menu    {:8.0} ms", ms(t, t_sub));
-    let t = submit(&mut model, "menu:entry", "new_game:tutorial");
+    pump(&mut model, "idle", |m| !m.busy());
+    let t = Instant::now();
+    crate::common::submit_key(&mut model, "n");
+    let t_sub = pump(&mut model, "New Game tab", |m| !m.busy());
+    println!("New Game tab              {:8.0} ms", ms(t, t_sub));
+    crate::common::submit_main_menu(&mut model, "Tutorial");
+    let t = Instant::now();
     let t_map = pump(&mut model, "map", |m| m.size().x > 0);
     println!("Tutorial -> first map     {:8.0} ms", ms(t, t_map));
     println!("total start -> map        {:8.0} ms", ms(t0, t_map));

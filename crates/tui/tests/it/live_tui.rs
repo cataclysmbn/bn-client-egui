@@ -36,8 +36,7 @@ fn press(app: &mut App, code: KeyCode) {
 
 /// Starts the tutorial and closes the lesson pop-ups between it and the map with Enter, like a player.
 fn start_tutorial(app: &mut App) {
-    crate::common::main_menu(&mut app.model, "menu:tab", "new_game");
-    crate::common::main_menu(&mut app.model, "menu:entry", "new_game:tutorial");
+    crate::common::main_menu_entry(app, 'n', "Tutorial");
     let mut watchdog = Watchdog::new(Duration::from_secs(300), Duration::from_secs(900));
     loop {
         app.model.poll();

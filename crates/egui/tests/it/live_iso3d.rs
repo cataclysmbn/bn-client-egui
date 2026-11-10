@@ -5,7 +5,7 @@
 //! --test it live_iso3d:: -- --ignored --nocapture`. `BN_ISO_GPU=1` draws on the machine's discrete GPU, else on the
 //! software rasteriser the snapshot tests use.
 use crate::common::live::in_screen;
-use crate::common::live::{choose, dismiss_popups, run_until, save};
+use crate::common::live::{dismiss_popups, run_until, save};
 use bn_client_egui::interaction::on_map;
 use bn_client_egui::iso::pages::Pages;
 use bn_client_egui::iso::scene;
@@ -116,10 +116,9 @@ fn the_town_in_3d_from_every_side_and_what_a_frame_costs() {
     run_until(&mut h, "the main menu", 120, |h| {
         in_screen(&h.state().model)
     });
-    choose(&mut h, "menu:tab", "new_game");
-    // BN_ISO_ENTRY picks another way to start, such as `new_game:play_now_default` for the evacuee's shelter.
-    let entry = std::env::var("BN_ISO_ENTRY").unwrap_or("new_game:play_now".into());
-    choose(&mut h, "menu:entry", &entry);
+    // BN_ISO_ENTRY picks another way to start, such as `Play Now!  (Default Scenario)` for the evacuee's shelter.
+    let entry = std::env::var("BN_ISO_ENTRY").unwrap_or("Play Now!".into());
+    crate::common::live::main_menu_entry(&mut h, "n", &entry);
     run_until(&mut h, "the map", 900, |h| h.state().model.size().x > 0);
     run_until(&mut h, "the settled game", 300, |h| {
         on_map(h.state().model.screens()) && !h.state().model.busy()
@@ -432,8 +431,7 @@ fn a_step_key_moves_the_avatar_the_way_it_points_on_the_screen_at_every_yaw() {
         .with_root(root)
         .with_target_format(eframe::wgpu::TextureFormat::Rgba8Unorm);
     let mut h = crate::common::shot_harness(egui::vec2(1280.0, 800.0), app);
-    choose(&mut h, "menu:tab", "new_game");
-    choose(&mut h, "menu:entry", "new_game:play_now");
+    crate::common::live::main_menu_entry(&mut h, "n", "Play Now!");
     run_until(&mut h, "the map", 900, |h| h.state().model.size().x > 0);
     run_until(&mut h, "the settled game", 300, |h| {
         on_map(h.state().model.screens()) && !h.state().model.busy()

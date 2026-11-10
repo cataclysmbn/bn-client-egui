@@ -70,10 +70,10 @@ fn live_timing_of_starting_the_tutorial_and_loading_its_save() {
     let mut model = EngineModel::new(Box::new(transport));
     wait_for(&mut model, "the main menu", |m| m.live());
 
-    crate::common::main_menu_tab(&mut model, "new_game");
+    crate::common::main_menu_tab(&mut model, "n");
     take_loading();
     let started = Instant::now();
-    crate::common::submit_main_menu(&mut model, "menu:entry", "new_game:tutorial");
+    crate::common::submit_main_menu(&mut model, "Tutorial");
     let new_game = wait_for(&mut model, "the tutorial map", |m| m.size().x > 0);
     let new_game_total = started.elapsed();
     let (new_game_steps, new_game_loading) = take_loading();
@@ -94,24 +94,17 @@ fn live_timing_of_starting_the_tutorial_and_loading_its_save() {
         dismiss_one(&mut model);
     }
     choose_label(&mut model, "Yes");
-    wait_for(&mut model, "the main menu again", |m| {
-        !crate::common::main_menu_tabs(m).is_empty()
-    });
+    wait_for(
+        &mut model,
+        "the main menu again",
+        crate::common::on_main_menu,
+    );
 
-    crate::common::main_menu_tab(&mut model, "load");
-    let world = wait_for(&mut model, "the world entry", |m| {
-        crate::common::main_menu_entries(m)
-            .iter()
-            .any(|id| id.starts_with("load:"))
-    });
-    let _ = world;
-    let entry = crate::common::main_menu_entries(&model)
-        .into_iter()
-        .find(|id| id.starts_with("load:"))
-        .unwrap();
+    crate::common::main_menu_tab(&mut model, "a");
     take_loading();
     let started = Instant::now();
-    crate::common::main_menu_entry(&mut model, &entry);
+    // The cursor is on the world last played.
+    crate::common::press(&mut model, "RETURN");
     // The world's only character is the first row of the list that follows.
     wait_for(&mut model, "the character list", |m| {
         !crate::common::top_rows(m).is_empty()
@@ -127,7 +120,7 @@ fn live_timing_of_starting_the_tutorial_and_loading_its_save() {
         .unwrap();
     // A debug message about the tutorial save may ask to continue first.
     let load = wait_for(&mut model, "the loaded map", |m| {
-        m.size().x > 0 && crate::common::main_menu_tabs(m).is_empty()
+        m.size().x > 0 && !crate::common::on_main_menu(m)
     });
     let load_total = started.elapsed();
     let (load_steps, load_loading) = take_loading();

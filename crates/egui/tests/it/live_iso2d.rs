@@ -40,7 +40,7 @@ fn an_isometric_tileset_on_the_flat_map_and_the_layers_it_cannot_draw() {
         .wgpu()
         .build_ui_state(|ui, app: &mut App<EngineModel>| app.show(ui), app);
     bn_client_egui::fonts::install(&h.ctx, &root);
-    new_game(&mut h, "new_game:play_now");
+    new_game(&mut h, "Play Now!");
     for _ in 0..120 {
         h.run_steps(2);
         std::thread::sleep(std::time::Duration::from_millis(30));

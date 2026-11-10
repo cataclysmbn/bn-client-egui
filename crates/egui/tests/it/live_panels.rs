@@ -3,7 +3,7 @@
 //!
 //! `BN_ENGINE=<engine> SHOT_DIR=<dir> cargo test --release -p bn-client-egui --test it live_panels:: -- --ignored
 //! --nocapture`
-use crate::common::live::{choose, dismiss_popups, safe_mode_off, save};
+use crate::common::live::{dismiss_popups, safe_mode_off, save};
 use bn_client_egui::protocol::PanelKind;
 use bn_client_egui::transport::game_root;
 use bn_client_egui::watchdog::Watchdog;
@@ -58,8 +58,7 @@ fn the_player_walks_with_the_character_and_inventory_windows_open() {
         .with_settings(settings)
         .with_root(root);
     let mut h = crate::common::shot_harness(egui::vec2(1600.0, 900.0), app);
-    choose(&mut h, "menu:tab", "new_game");
-    choose(&mut h, "menu:entry", "new_game:play_now");
+    crate::common::live::main_menu_entry(&mut h, "n", "Play Now!");
     run_until(&mut h, "the map", 600, |h| h.state().model.size().x > 0);
     dismiss_popups(&mut h);
     safe_mode_off(&mut h);
@@ -137,8 +136,7 @@ fn a_closed_character_sheet_reopens_on_the_tab_it_was_left_on() {
             .with_settings(settings)
             .with_root(root);
         let mut h = crate::common::shot_harness(egui::vec2(width, height), app);
-        choose(&mut h, "menu:tab", "new_game");
-        choose(&mut h, "menu:entry", "new_game:play_now");
+        crate::common::live::main_menu_entry(&mut h, "n", "Play Now!");
         run_until(&mut h, "the map", 600, |h| h.state().model.size().x > 0);
         dismiss_popups(&mut h);
         safe_mode_off(&mut h);
@@ -183,8 +181,7 @@ fn the_character_and_inventory_windows_at_150_percent_stay_on_screen() {
         .with_settings(settings)
         .with_root(root);
     let mut h = crate::common::shot_harness(egui::vec2(1920.0, 1080.0), app);
-    choose(&mut h, "menu:tab", "new_game");
-    choose(&mut h, "menu:entry", "new_game:play_now");
+    crate::common::live::main_menu_entry(&mut h, "n", "Play Now!");
     run_until(&mut h, "the map", 600, |h| h.state().model.size().x > 0);
     dismiss_popups(&mut h);
     safe_mode_off(&mut h);

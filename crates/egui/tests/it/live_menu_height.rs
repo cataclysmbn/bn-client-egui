@@ -58,7 +58,7 @@ fn the_main_menu_in_a_game_opens_showing_all_its_rows_or_the_room() {
     for remembered in [false, true] {
         for size in SIZES {
             let mut h = client(size, remembered);
-            new_game(&mut h, "new_game:play_now_default");
+            new_game(&mut h, "Play Now!  (Default Scenario)");
             h.key_press(egui::Key::Escape);
             settle(&mut h);
             let id = egui::Id::new(("dialog", "screen:uilist"));

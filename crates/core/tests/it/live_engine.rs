@@ -70,10 +70,10 @@ fn live_engine_shows_a_loading_screen_while_the_tutorial_loads() {
     let transport = StdioTransport::spawn_fresh(engine.as_ref()).expect("engine starts");
     let mut model = EngineModel::new(Box::new(transport));
     wait_for(&mut model, "subscription", |m| m.live());
-    crate::common::main_menu_tab(&mut model, "new_game");
+    crate::common::main_menu_tab(&mut model, "n");
     let mut seen = vec![];
     // The command finishes only after loading.
-    crate::common::submit_main_menu(&mut model, "menu:entry", "new_game:tutorial");
+    crate::common::submit_main_menu(&mut model, "Tutorial");
     wait_for(&mut model, "the tutorial map", |m| {
         if let Some(l) = m.loading().filter(|l| seen.last() != Some(l)) {
             seen.push(l);
@@ -258,8 +258,8 @@ fn live_engine_saved_character_is_listed_on_the_load_tab_and_loads_after_relaunc
 
     let mut model = launch();
     wait_for(&mut model, "subscription", |m| m.live());
-    crate::common::main_menu_tab(&mut model, "new_game");
-    crate::common::main_menu_entry(&mut model, "new_game:play_now");
+    crate::common::main_menu_tab(&mut model, "n");
+    crate::common::main_menu_entry(&mut model, "(Default Scenario)");
     wait_for(&mut model, "the map", |m| m.size().x > 0);
     wait_for(&mut model, "idle", |m| !m.busy());
     dismiss_popups(&mut model);
@@ -270,25 +270,22 @@ fn live_engine_saved_character_is_listed_on_the_load_tab_and_loads_after_relaunc
     wait_for(&mut model, "the save prompt", |m| !on_map(m.screens()));
     println!("prompt: {:?}", model.screens().last());
     choose_label(&mut model, "Yes");
-    wait_for(&mut model, "the main menu again", |m| {
-        crate::common::main_menu_tabs(m).contains(&"load".into())
-    });
+    wait_for(
+        &mut model,
+        "the main menu again",
+        crate::common::on_main_menu,
+    );
     drop(model);
 
     let mut model = launch();
     wait_for(&mut model, "subscription", |m| m.live());
-    crate::common::main_menu_tab(&mut model, "load");
-    wait_for(&mut model, "the saved world", |m| {
-        crate::common::main_menu_entries(m)
-            .iter()
-            .any(|id| id.starts_with("load:"))
-    });
-    println!("load tab: {:?}", crate::common::main_menu_entries(&model));
-    let id = crate::common::main_menu_entries(&model)
+    crate::common::main_menu_tab(&mut model, "a");
+    let world = crate::common::drawn_lines(&model)
         .into_iter()
-        .find(|id| id.starts_with("load:"))
-        .unwrap();
-    crate::common::main_menu_entry(&mut model, &id);
+        .find(|l| l.contains('»'));
+    println!("load tab: {world:?}");
+    assert!(world.is_some(), "the saved world is listed");
+    crate::common::press(&mut model, "RETURN");
     wait_for(&mut model, "the character list", |m| {
         top_text(m).contains("Load character") && !top_rows(m).is_empty()
     });
@@ -416,9 +413,7 @@ fn live_engine_killed_mid_game_shows_the_failure_and_restart_brings_the_menu_bac
     assert!(model.restart(), "the engine starts again");
     wait_for(&mut model, "the new session", |m| m.live());
     assert!(model.failure().is_none());
-    wait_for(&mut model, "the main menu", |m| {
-        crate::common::main_menu_tabs(m).contains(&"new_game".into())
-    });
+    wait_for(&mut model, "the main menu", crate::common::on_main_menu);
 }
 
 /// A noise interrupts a wait with "Stop waiting?"; answering No lets it go on. True when it was asked.
@@ -629,20 +624,13 @@ fn live_engine_says_hello_with_0_3_and_shows_the_main_menu() {
     let mut model = EngineModel::new(Box::new(transport));
 
     wait_for(&mut model, "subscription", |m| m.live());
-    wait_for(&mut model, "the main menu", |m| {
-        !crate::common::main_menu_tabs(m).is_empty()
-    });
+    wait_for(&mut model, "the main menu", crate::common::on_main_menu);
     assert!(model.failure().is_none(), "{:?}", model.failure());
-    println!(
-        "tabs: {:?}; screens: {:?}",
-        crate::common::main_menu_tabs(&model),
-        model
-            .screens()
-            .iter()
-            .map(|s| (s.role, s.context.clone()))
-            .collect::<Vec<_>>()
-    );
-    assert!(crate::common::main_menu_tabs(&model).contains(&"new_game".into()));
+    let tabs = crate::common::drawn_lines(&model)
+        .into_iter()
+        .find(|l| l.contains("[New Game]"));
+    println!("tabs: {tabs:?}");
+    assert!(tabs.is_some(), "the main menu draws its New Game tab");
     let top = model.screens().last().and_then(|s| s.kind.clone());
     assert_eq!(top.as_deref(), Some("main_menu"));
 }

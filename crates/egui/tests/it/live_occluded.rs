@@ -148,7 +148,7 @@ fn grid(h: &H) -> (String, usize, usize) {
 fn roof_scene(three_d: bool, tall: bool, name: &str) {
     let tag = std::env::var("SHOT_TAG").unwrap_or_default();
     let mut h = start(three_d, egui::vec2(1280.0, 800.0), tall);
-    new_game(&mut h, "new_game:play_now");
+    new_game(&mut h, "Play Now!");
     dismiss_popups(&mut h);
     // The mod builds the scene at the first turn, and the avatar is back on the roof after the sixth.
     for _ in 0..8 {

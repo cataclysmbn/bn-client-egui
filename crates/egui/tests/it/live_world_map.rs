@@ -3,7 +3,7 @@
 //!
 //! `BN_ENGINE=<engine> SHOT_DIR=<dir> cargo test --release -p bn-client-egui --test it live_world_map:: -- --ignored
 //! --nocapture`
-use crate::common::live::{choose, dismiss_popups, safe_mode_off, save_legible};
+use crate::common::live::{dismiss_popups, safe_mode_off, save_legible};
 use bn_client_egui::transport::game_root;
 use bn_client_egui::watchdog::Watchdog;
 use bn_client_egui::{App, EngineModel, GameModel};
@@ -51,8 +51,7 @@ fn walk_with_the_map_open(size: egui::Vec2) {
         .with_settings(settings)
         .with_root(root);
     let mut h = crate::common::shot_harness(size, app);
-    choose(&mut h, "menu:tab", "new_game");
-    choose(&mut h, "menu:entry", "new_game:play_now");
+    crate::common::live::main_menu_entry(&mut h, "n", "Play Now!");
     run_until(&mut h, "the map", 600, |h| h.state().model.size().x > 0);
     dismiss_popups(&mut h);
     safe_mode_off(&mut h);

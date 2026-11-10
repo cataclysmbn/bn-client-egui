@@ -3,7 +3,7 @@
 //!
 //! `BN_ENGINE=<engine> TMPDIR=<dir> SHOT_DIR=<dir> cargo test --release -p bn-client-egui --test it live_key_focus:: --
 //! --ignored --nocapture`
-use crate::common::live::{choose, dismiss_popups, safe_mode_off, save};
+use crate::common::live::{dismiss_popups, safe_mode_off, save};
 use bn_client_egui::protocol::PanelKind;
 use bn_client_egui::transport::game_root;
 use bn_client_egui::watchdog::Watchdog;
@@ -71,8 +71,7 @@ fn playing_in<'a>(size: egui::Vec2) -> H<'a> {
         .with_settings(settings)
         .with_root(root);
     let mut h = crate::common::shot_harness(size, app);
-    choose(&mut h, "menu:tab", "new_game");
-    choose(&mut h, "menu:entry", "new_game:play_now");
+    crate::common::live::main_menu_entry(&mut h, "n", "Play Now!");
     run_until(&mut h, "the map", 600, |h| h.state().model.size().x > 0);
     dismiss_popups(&mut h);
     safe_mode_off(&mut h);

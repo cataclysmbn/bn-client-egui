@@ -3,7 +3,7 @@
 //!
 //! `BN_ENGINE=<engine> SHOT_DIR=<dir> cargo test --release -p bn-client-egui --test it live_count:: -- --ignored
 //! --nocapture`; `BN_ROOT` names the game root when it is not beside the engine.
-use crate::common::live::{choose, dismiss_popups, run_until, save, settle};
+use crate::common::live::{dismiss_popups, run_until, save, settle};
 use crate::common::live::{fill, in_screen, prompt};
 use bn_client_egui::interaction::on_map;
 use bn_client_egui::transport::game_root;
@@ -35,8 +35,7 @@ fn a_digit_typed_in_the_drop_list_opens_its_count_prompt_with_it() {
     run_until(&mut h, "the main menu", 120, |h| {
         in_screen(&h.state().model)
     });
-    choose(&mut h, "menu:tab", "new_game");
-    choose(&mut h, "menu:entry", "new_game:play_now_default");
+    crate::common::live::main_menu_entry(&mut h, "n", "Play Now!  (Default Scenario)");
     run_until(&mut h, "the map", 900, |h| h.state().model.size().x > 0);
     run_until(&mut h, "the settled game", 300, |h| {
         on_map(h.state().model.screens()) && !h.state().model.busy()

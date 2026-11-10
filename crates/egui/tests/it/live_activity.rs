@@ -20,7 +20,7 @@ fn done(h: &H) -> Option<u16> {
 #[ignore = "requires BN_ENGINE pointing at an engine binary"]
 fn waiting_six_hours_names_the_activity_and_fills_its_bar() {
     let mut h = tiled("activity", egui::vec2(1280.0, 720.0));
-    new_game(&mut h, "new_game:play_now_default");
+    new_game(&mut h, "Play Now!  (Default Scenario)");
     assert!(
         h.state().model.activity().is_none(),
         "an activity before waiting"

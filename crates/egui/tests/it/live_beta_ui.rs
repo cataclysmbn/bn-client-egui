@@ -88,7 +88,7 @@ fn gone_within(h: &mut H, frames: usize) -> bool {
 #[ignore = "needs BN_ENGINE and a Vulkan adapter"]
 fn a_click_on_a_prompt_choice_acts_on_the_first_press() {
     let mut h = client(SIZES[0]);
-    new_game(&mut h, "new_game:play_now_default");
+    new_game(&mut h, "Play Now!  (Default Scenario)");
     let mut missed = 0;
     wield(&mut h, "item:12");
     for trial in 0..10 {
@@ -156,7 +156,7 @@ fn log_positions(h: &H) -> Vec<(String, [i32; 4])> {
 #[ignore = "needs BN_ENGINE and a Vulkan adapter"]
 fn a_message_log_in_a_narrow_sidebar_stays_still() {
     let mut h = client(SIZES[0]);
-    new_game(&mut h, "new_game:play_now_default");
+    new_game(&mut h, "Play Now!  (Default Scenario)");
     for _ in 0..6 {
         h.state_mut().model.invoke_action("pause");
         run_until(&mut h, "the turn", 60, |h| !h.state().model.busy());
@@ -200,7 +200,7 @@ fn a_message_log_in_a_narrow_sidebar_stays_still() {
 fn the_debug_windows_are_saved_as_pictures() {
     for size in SIZES {
         let mut h = client(size);
-        new_game(&mut h, "new_game:play_now_default");
+        new_game(&mut h, "Play Now!  (Default Scenario)");
         let width = size.0 as u32;
         assert!(h.state_mut().model.invoke_action("debug"));
         pick(&mut h, "Spawning");
@@ -226,7 +226,7 @@ fn the_debug_windows_are_saved_as_pictures() {
 fn the_windows_of_a_session_are_saved_as_pictures() {
     for size in SIZES {
         let mut h = client(size);
-        new_game(&mut h, "new_game:play_now_default");
+        new_game(&mut h, "Play Now!  (Default Scenario)");
         let width = size.0 as u32;
         settle(&mut h);
         save_legible(&mut h, &format!("map-{width}.png"));

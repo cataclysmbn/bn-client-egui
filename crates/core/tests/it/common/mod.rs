@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+use bn_client_core::interaction::Interaction;
 use bn_client_core::protocol::{AffordanceRole, Component, InvokeArgs, Row};
 use bn_client_core::transport::{ScriptHandle, ScriptedTransport};
 use bn_client_core::watchdog::Watchdog;
@@ -90,69 +91,76 @@ pub fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&Engin
     }
 }
 
-/// Submits `affordance` of the main menu on the row `row` (a tab or an entry, by id) once the menu offers it and
-/// no command is in flight.
-pub fn submit_main_menu(model: &mut EngineModel, affordance: &str, row: &str) {
-    wait_for(model, affordance, |m| {
-        m.screens()
-            .last()
-            .is_some_and(|s| s.affordances.iter().any(|a| a.id == affordance))
-    });
+/// Presses `key` on the top screen as a player does, once no command is in flight, without waiting for what it runs.
+pub fn submit_key(model: &mut EngineModel, key: &str) {
     wait_for(model, "the previous command", |m| !m.busy());
-    let args = InvokeArgs {
-        row: Some(row.into()),
-        ..Default::default()
-    };
+    let top = model.screens().last().cloned().expect("a screen");
+    let out = Interaction::default().press(&top, key, &|_| 1, &|list| model.rows(list));
+    let (id, args) = out
+        .invoke
+        .unwrap_or_else(|| panic!("{key} runs nothing on {}", top.screen_id));
     model
-        .invoke_affordance(affordance, args)
-        .unwrap_or_else(|e| panic!("{affordance} on {row}: {e:?}"));
-    assert!(model.busy(), "{row} was submitted");
+        .invoke_affordance(&id, args)
+        .unwrap_or_else(|e| panic!("{key}: {e:?}"));
 }
 
-/// Runs `affordance` of the main menu on `row` and waits for the command to finish.
-pub fn main_menu(model: &mut EngineModel, affordance: &str, row: &str) {
-    submit_main_menu(model, affordance, row);
-    wait_for(model, row, |m| !m.busy());
+/// Presses `key` on the top screen and waits for what it runs to finish.
+pub fn press(model: &mut EngineModel, key: &str) {
+    submit_key(model, key);
+    wait_for(model, key, |m| !m.busy());
 }
 
-/// The ids of the main menu's tabs, empty while the menu is not on top.
-pub fn main_menu_tabs(model: &EngineModel) -> Vec<String> {
-    let tabs = model
-        .screens()
-        .last()
-        .and_then(|s| s.root.as_ref()?.find("menu:tabs"));
-    match tabs {
-        Some(Component::Tabs(tabs)) => tabs.tabs.iter().map(|t| t.id.clone()).collect(),
+/// The lines the top screen draws, when it only draws itself.
+pub fn drawn_lines(model: &EngineModel) -> Vec<String> {
+    match model.screens().last().and_then(|s| s.root.as_ref()) {
+        Some(Component::Canvas(canvas)) => canvas
+            .rows
+            .iter()
+            .map(|row| row.iter().map(|cell| cell.0.as_str()).collect())
+            .collect(),
         _ => vec![],
     }
 }
 
-/// The ids of the rows the main menu lists for its selected tab.
-pub fn main_menu_entries(model: &EngineModel) -> Vec<String> {
-    let list = model
-        .screens()
-        .last()
-        .and_then(|s| s.root.as_ref()?.find("menu:entries"));
-    match list {
-        Some(Component::List(list)) => model.rows(list).iter().map(|r| r.id.clone()).collect(),
-        _ => vec![],
+/// Whether the main menu is the top screen.
+pub fn on_main_menu(model: &EngineModel) -> bool {
+    model.screens().last().and_then(|s| s.context.as_deref()) == Some("MAIN_MENU")
+}
+
+/// Selects the tab of the main menu whose hotkey is `hotkey`, once the menu is on top.
+pub fn main_menu_tab(model: &mut EngineModel, hotkey: &str) {
+    wait_for(model, "the main menu", on_main_menu);
+    press(model, hotkey);
+}
+
+/// Moves the main menu's cursor onto the entry labelled `label` and submits it, without waiting for what it runs.
+pub fn submit_main_menu(model: &mut EngineModel, label: &str) {
+    let cursor = |m: &EngineModel| drawn_lines(m).into_iter().find(|l| l.contains('»'));
+    let mut key = "DOWN";
+    for _ in 0..30 {
+        let at = cursor(model);
+        if at.as_deref().is_some_and(|l| l.contains(label)) {
+            return submit_key(model, "RETURN");
+        }
+        press(model, key);
+        // The cursor stops at the end of a list that does not wrap; it then goes back up.
+        if cursor(model) == at {
+            key = "UP";
+        }
     }
+    panic!("the main menu lists no {label}: {:?}", drawn_lines(model));
 }
 
-/// Selects a tab of the main menu.
-pub fn main_menu_tab(model: &mut EngineModel, tab: &str) {
-    main_menu(model, "menu:tab", tab);
-}
-
-/// Runs an entry of the selected tab of the main menu.
-pub fn main_menu_entry(model: &mut EngineModel, entry: &str) {
-    main_menu(model, "menu:entry", entry);
+/// Runs the entry labelled `label` of the main menu's selected tab and waits for it to finish.
+pub fn main_menu_entry(model: &mut EngineModel, label: &str) {
+    submit_main_menu(model, label);
+    wait_for(model, label, |m| !m.busy());
 }
 
 /// Starts the tutorial from the main menu's New Game tab.
 pub fn start_tutorial(model: &mut EngineModel) {
-    main_menu_tab(model, "new_game");
-    main_menu_entry(model, "new_game:tutorial");
+    main_menu_tab(model, "n");
+    main_menu_entry(model, "Tutorial");
 }
 
 /// The rows the lists of the top screen hold, each with the id of its list.

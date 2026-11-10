@@ -5,9 +5,7 @@
 //! `BN_ENGINE=<engine> cargo test --release -p bn-client-egui --test it live_sidebar:: -- --ignored --nocapture`
 //! (`SHOT_DIR=<dir>` also saves each frame's sidebar.)
 use crate::common::live::in_screen;
-use bn_client_egui::interaction::InvokeError;
 use bn_client_egui::interaction::on_map;
-use bn_client_egui::protocol::InvokeArgs;
 use bn_client_egui::transport::game_root;
 use bn_client_egui::watchdog::Watchdog;
 use bn_client_egui::{App, EngineModel, GameModel};
@@ -31,30 +29,6 @@ fn until(h: &mut H, secs: u64, what: &str, mut done: impl FnMut(&H) -> bool) {
     let mut watchdog = Watchdog::new(Duration::from_secs(secs), Duration::from_secs(600));
     while !done(h) {
         frame(h, &mut watchdog, what);
-    }
-}
-
-fn choose(h: &mut H, affordance: &str, row: &str) {
-    loop {
-        until(h, 120, row, |h| {
-            let m = &h.state().model;
-            !m.busy()
-                && m.screens()
-                    .last()
-                    .is_some_and(|s| s.affordances.iter().any(|a| a.id == affordance))
-        });
-        let args = InvokeArgs {
-            row: Some(row.into()),
-            ..Default::default()
-        };
-        match h.state_mut().model.invoke_affordance(affordance, args) {
-            Err(InvokeError::Busy) => frame(
-                h,
-                &mut Watchdog::new(Duration::from_secs(60), Duration::from_secs(600)),
-                row,
-            ),
-            sent => return sent.unwrap_or_else(|e| panic!("{affordance} on {row}: {e:?}")),
-        }
     }
 }
 
@@ -87,8 +61,7 @@ fn start<'a>() -> H<'a> {
         .wgpu()
         .build_ui_state(|ui, app: &mut App<EngineModel>| app.show(ui), app);
     bn_client_egui::fonts::install(&h.ctx, &root);
-    choose(&mut h, "menu:tab", "new_game");
-    choose(&mut h, "menu:entry", "new_game:play_now");
+    crate::common::live::main_menu_entry(&mut h, "n", "Play Now!");
     until(&mut h, 600, "the map", |h| h.state().model.size().x > 0);
     until(&mut h, 300, "the settled game", |h| {
         let app = h.state();

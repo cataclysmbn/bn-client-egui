@@ -1,7 +1,6 @@
 //! The terminal client's mouse against a real engine, in a private profile with the CPU compute path:
 //! `TMPDIR=$HOME/scratch BN_ENGINE=... cargo test -p bn-client-tui --test it live_mouse:: -- --ignored`
 use bn_client_core::interaction::on_map;
-use bn_client_core::protocol::InvokeArgs;
 use bn_client_core::transport::StdioTransport;
 use bn_client_core::watchdog::Watchdog;
 use bn_client_core::{EngineModel, GameModel};
@@ -70,7 +69,7 @@ fn live_tui_mouse_ignores_the_wheel_in_the_main_menu_then_describes_and_right_cl
 
     // The native main menu registers no SCROLL action, so the client has nothing to send.
     wait(&mut app, "the main menu", |a| {
-        !crate::common::main_menu_tabs(&a.model).is_empty()
+        crate::common::on_main_menu(&a.model)
     });
     assert!(
         !app.model
@@ -84,17 +83,7 @@ fn live_tui_mouse_ignores_the_wheel_in_the_main_menu_then_describes_and_right_cl
     assert!(app.model.command().is_none(), "nothing was sent");
 
     // Tutorial, past its pop-ups.
-    crate::common::main_menu(&mut app.model, "menu:tab", "new_game");
-    wait(&mut app, "idle", |a| !a.model.busy());
-    app.model
-        .invoke_affordance(
-            "menu:entry",
-            InvokeArgs {
-                row: Some("new_game:tutorial".into()),
-                ..Default::default()
-            },
-        )
-        .expect("the tutorial entry");
+    crate::common::main_menu_entry(&mut app, 'n', "Tutorial");
     // Pop-ups (the tutorial's lessons, engine notices) are menus too; each closes with Enter.
     let mut watchdog = Watchdog::new(Duration::from_secs(120), Duration::from_secs(240));
     loop {

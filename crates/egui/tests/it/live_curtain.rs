@@ -88,7 +88,7 @@ fn start(settings_json: &str) -> H<'static> {
 
 fn room(name: &str, settings: &str) {
     let mut h = start(settings);
-    new_game(&mut h, "new_game:play_now");
+    new_game(&mut h, "Play Now!");
     dismiss_popups(&mut h);
     for _ in 0..2 {
         assert!(h.state_mut().model.invoke_action("pause"));

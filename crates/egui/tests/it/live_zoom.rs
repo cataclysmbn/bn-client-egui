@@ -58,7 +58,7 @@ fn the_flat_map_fills_its_room_at_the_farthest_and_the_closest_zoom() {
             .wgpu()
             .build_ui_state(|ui, app: &mut App<EngineModel>| app.show(ui), app);
         bn_client_egui::fonts::install(&h.ctx, &root);
-        new_game(&mut h, "new_game:play_now");
+        new_game(&mut h, "Play Now!");
         settle(&mut h);
         for (name, lines) in [("farthest", -40.0), ("closest", 60.0)] {
             wheel(&mut h, lines);

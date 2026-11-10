@@ -4,7 +4,6 @@
 //! With `--features profile` the scope timings of all frames (egui's own included) are listed too.
 //! Measures the CPU time of one frame (UI pass, tessellation, accessibility tree); GPU work is not included.
 use crate::common::live::in_screen;
-use bn_client_egui::interaction::InvokeError;
 use bn_client_egui::interaction::on_map;
 use bn_client_egui::protocol::InvokeArgs;
 use bn_client_egui::transport::game_root;
@@ -157,34 +156,6 @@ fn square(h: &H) -> (i32, i32) {
     (m.player().x + m.origin().x, m.player().y + m.origin().y)
 }
 
-fn choose(h: &mut H, clock: &Clockwork, affordance: &str, row: &str) -> Frames {
-    let offered = |h: &H| {
-        h.state()
-            .model
-            .screens()
-            .last()
-            .is_some_and(|s| s.affordances.iter().any(|a| a.id == affordance))
-    };
-    let mut frames = Frames::default();
-    // An idle engine may still owe answers to what the app's own frames asked; the model refuses until then.
-    loop {
-        frames.merge(run(h, clock, 120, row, |h| {
-            offered(h) && !h.state().model.busy()
-        }));
-        let args = InvokeArgs {
-            row: Some(row.into()),
-            ..Default::default()
-        };
-        match h.state_mut().model.invoke_affordance(affordance, args) {
-            Err(InvokeError::Busy) => frame(h, &mut frames),
-            sent => {
-                sent.unwrap_or_else(|e| panic!("{affordance} on {row}: {e:?}"));
-                return frames;
-            }
-        }
-    }
-}
-
 /// The tutorial teaches with pop-ups; each closes by its cancel, else its confirm.
 fn dismiss_popups(h: &mut H, clock: &Clockwork) {
     while in_screen(&h.state().model) {
@@ -256,12 +227,11 @@ fn frame_cost_idle_and_while_stepping() {
     let started = Instant::now();
     let process = ProcessTime::now();
     let mut warmup = Frames::default();
-    warmup.merge(choose(&mut h, &clock, "menu:tab", "new_game"));
     let (entry, wait) = match scenario.as_str() {
-        "town" => ("new_game:play_now", 600),
-        _ => ("new_game:tutorial", 120),
+        "town" => ("Play Now!", 600),
+        _ => ("Tutorial", 120),
     };
-    warmup.merge(choose(&mut h, &clock, "menu:entry", entry));
+    crate::common::live::main_menu_entry(&mut h, "n", entry);
     warmup.merge(run(&mut h, &clock, wait, "the map", |h| {
         h.state().model.size().x > 0
     }));

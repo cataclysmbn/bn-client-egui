@@ -57,7 +57,7 @@ fn one_click_on_a_world_of_the_load_tab_opens_its_characters() {
         .join(format!("first-click-{}", std::process::id()));
     {
         let mut h = client(&dir);
-        new_game(&mut h, "new_game:play_now_default");
+        new_game(&mut h, "Play Now!  (Default Scenario)");
         assert!(h.state_mut().model.invoke_action("save"));
         run_until(&mut h, "the save question", 60, |h| {
             in_screen(&h.state().model)

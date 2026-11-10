@@ -25,22 +25,9 @@ fn run_until(h: &mut H, what: &str, secs: u64, mut done: impl FnMut(&mut H) -> b
     }
 }
 
-/// Click a label once its window has stopped moving: the first frames of a dialog lay it out
-/// at another place, and a click aimed at the earlier place lands on its neighbour.
-fn click_settled(h: &mut H, label: &str) {
-    let mut seen = None;
-    while seen != Some(h.get_by_label(label).rect()) {
-        seen = Some(h.get_by_label(label).rect());
-        h.run_steps(2);
-    }
-    // A list row runs on a double click.
-    let at = h.get_by_label(label).rect().center();
-    crate::common::double_click(h, at);
-}
-
 #[test]
 #[ignore = "requires BN_ENGINE pointing at an engine binary"]
-fn clicking_a_main_menu_entry_shows_the_command_status() {
+fn picking_a_main_menu_entry_by_keys_shows_the_command_status() {
     let transport = crate::common::live::english_transport();
     let model = EngineModel::new(Box::new(transport));
     let mut h = Harness::builder()
@@ -50,14 +37,14 @@ fn clicking_a_main_menu_entry_shows_the_command_status() {
             App::new(model),
         );
     run_until(&mut h, "the main menu", 60, |h| {
-        h.query_by_label("Tutorial").is_some()
+        crate::common::live::on_main_menu(&h.state().model)
     });
-    click_settled(&mut h, "Tutorial");
+    crate::common::live::main_menu_entry(&mut h, "n", "Tutorial");
     let clicked = Instant::now();
     // A command that went well is no longer shown, so the model's status is what reports it.
     run_until(&mut h, "the command to finish", 300, |h| {
         h.state().model.command().is_some_and(|c| {
-            c.target.as_deref() == Some("menu:entry") && c.finished && c.stage == "done"
+            c.target.as_deref() == Some("CONFIRM") && c.finished && c.stage == "done"
         })
     });
     println!("Tutorial done after {:?}", clicked.elapsed());

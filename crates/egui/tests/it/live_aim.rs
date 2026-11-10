@@ -48,8 +48,7 @@ fn start<'a>(settings_json: &str, size: egui::Vec2) -> H<'a> {
         choose(&mut h, "bn:choose:list:choices", "entry:0");
         run_until(&mut h, "the language", 60, |h| !asks_language(h));
     }
-    choose(&mut h, "menu:tab", "new_game");
-    choose(&mut h, "menu:entry", "new_game:play_now_default");
+    crate::common::live::main_menu_entry(&mut h, "n", "Play Now!  (Default Scenario)");
     run_until(&mut h, "the map", 900, |h| h.state().model.size().x > 0);
     run_until(&mut h, "the settled game", 300, |h| {
         on_map(h.state().model.screens()) && !h.state().model.busy()

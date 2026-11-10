@@ -31,16 +31,6 @@ fn button<'n>(h: &'n H, label: &'n str) -> Option<egui_kittest::Node<'n>> {
     })
 }
 
-/// Where the widget labelled `label` is once it stopped moving.
-fn settled(h: &mut H, label: &str) -> egui::Rect {
-    let mut seen = None;
-    while seen != Some(h.get_by_label(label).rect()) {
-        seen = Some(h.get_by_label(label).rect());
-        h.run_steps(2);
-    }
-    h.get_by_label(label).rect()
-}
-
 /// Clicks the button labelled `label` once it stopped moving.
 fn click_button(h: &mut H, label: &str) {
     let rect = |h: &H| button(h, label).expect(label).rect();
@@ -62,7 +52,7 @@ fn start<'a>() -> H<'a> {
             App::new(model),
         );
     run_until(&mut h, "the main menu", 90, |h| {
-        h.query_by_label("New Game").is_some()
+        crate::common::live::on_main_menu(&h.state().model)
     });
     settle(&mut h);
     h.run_steps(20);
@@ -71,12 +61,7 @@ fn start<'a>() -> H<'a> {
 
 /// The world's mods screen, reached from the main menu by keys.
 fn world_screen(h: &mut H) {
-    run_until(h, "Custom Character", 60, |h| {
-        h.query_by_label("Custom Character").is_some()
-    });
-    // A list row runs on a double click.
-    let at = settled(h, "Custom Character").center();
-    crate::common::double_click(h, at);
+    crate::common::live::main_menu_entry(h, "n", "Custom Character");
     run_until(h, "the world's mods", 60, |h| {
         in_screen(&h.state().model) && !on_main_menu(&h.state().model)
     });

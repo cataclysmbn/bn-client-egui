@@ -35,18 +35,9 @@ fn start<'a>() -> H<'a> {
             App::new(model),
         );
     run_until(&mut h, "the main menu", 90, |h| {
-        h.query_by_label("New Game").is_some()
+        crate::common::live::on_main_menu(&h.state().model)
     });
-    h.run_steps(10);
-    h.get_by_label("New Game").click();
-    run_until(&mut h, "the tutorial entry", 60, |h| {
-        !h.state().model.busy() && h.query_by_label("Tutorial").is_some()
-    });
-    // A list row runs on a double click, which a click a frame later would make a triple one.
-    let at = settled(&mut h, "Tutorial").center();
-    // Half a second of frames first: the click on New Game, as near in frames, would make it a triple click.
-    h.run_steps(30);
-    crate::common::double_click(&mut h, at);
+    crate::common::live::main_menu_entry(&mut h, "n", "Tutorial");
     run_until(&mut h, "the tutorial map", 300, |h| {
         h.state().model.size().x > 0
     });

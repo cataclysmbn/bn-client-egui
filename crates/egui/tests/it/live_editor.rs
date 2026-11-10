@@ -214,8 +214,7 @@ pub(crate) fn start_with(
 #[ignore = "requires BN_ENGINE pointing at an engine binary"]
 fn the_map_editor_opens_draws_and_discards() {
     let (mut h, root, dir) = at_main_menu();
-    invoke(&mut h, "menu:tab", row("new_game"));
-    invoke(&mut h, "menu:entry", row("new_game:play_now_default"));
+    crate::common::live::main_menu_entry(&mut h, "n", "Play Now!  (Default Scenario)");
     run_until(&mut h, "the map", 900, |h| h.state().model.size().x > 0);
     run_until(&mut h, "the settled game", 300, |h| {
         on_map(h.state().model.screens()) && !h.state().model.busy()

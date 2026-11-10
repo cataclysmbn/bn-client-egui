@@ -88,7 +88,7 @@ fn focus_search(h: &mut H) {
 fn the_search_box_narrows_the_debug_menu_and_the_item_spawner_as_it_is_typed() {
     for size in SIZES {
         let mut h = client(size);
-        new_game(&mut h, "new_game:play_now_default");
+        new_game(&mut h, "Play Now!  (Default Scenario)");
         let width = size.0 as u32;
         assert!(h.state_mut().model.invoke_action("debug"));
         run_until(&mut h, "the debug menu", 60, |h| {
