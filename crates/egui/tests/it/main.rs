@@ -73,6 +73,7 @@ mod ui_first_click;
 mod ui_flat3d_shots;
 mod ui_footer_row;
 mod ui_generic;
+mod ui_integer_prompt;
 mod ui_interactions;
 mod ui_iso3d;
 mod ui_iso3d_shots;
