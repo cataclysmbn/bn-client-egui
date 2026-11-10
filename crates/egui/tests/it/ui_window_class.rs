@@ -744,3 +744,25 @@ fn a_dialog_opened_again_with_more_rows_opens_as_tall_as_its_new_content() {
     }
     assert!(grown.is_empty(), "{grown:#?}");
 }
+
+#[test]
+fn a_canvas_screen_never_draws_wider_than_its_window() {
+    let rows = (0..30)
+        .map(|n| json!([[format!("row{n:02}{}", "-".repeat(110)), 15, 0]]))
+        .collect::<Vec<_>>();
+    let screen = json!({"screen_id": "screen:3", "role": "screen", "title": "History",
+        "root": {"id": "canvas", "kind": "canvas", "cols": 116, "rows": rows},
+        "refresh_ms": 100, "affordances": []});
+    for size in SIZES {
+        let (h, _) = playing(size, screen.clone(), None);
+        let row = h.get_by_label_contains("row00").rect();
+        let window = h
+            .ctx
+            .memory(|m| m.area_rect(egui::Id::new(("dialog", "History"))))
+            .unwrap();
+        assert!(
+            window.max.x >= row.max.x,
+            "{size:?}: {window:?} narrower than {row:?}"
+        );
+    }
+}
