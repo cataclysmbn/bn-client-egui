@@ -83,6 +83,18 @@ mod tests {
     }
 
     #[test]
+    fn a_sound_shows_the_text_of_the_games_color_tags_without_the_tags() {
+        let bang = heard(
+            "a loud BANG! from the <color_c_magenta>|.</color> 1.6L Inline-4 engine",
+            0,
+        );
+        assert_eq!(
+            grouped(&[bang], Duration::ZERO)[0].text,
+            "a loud BANG! from the |. 1.6L Inline-4 engine"
+        );
+    }
+
+    #[test]
     fn the_same_sound_from_two_places_is_two_lines() {
         let sounds = [
             placed("Boom", Some("north"), Some(5)),
