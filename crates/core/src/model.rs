@@ -245,9 +245,10 @@ impl Heard {
             .into_iter()
             .flatten()
             .collect::<Vec<_>>();
+        let text = markup::plain(&self.text);
         match place.is_empty() {
-            true => self.text.clone(),
-            false => format!("{} ({})", self.text, place.join(", ")),
+            true => text,
+            false => format!("{text} ({})", place.join(", ")),
         }
     }
 }
