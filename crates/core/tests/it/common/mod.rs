@@ -289,11 +289,13 @@ pub fn way_out(model: &EngineModel) -> Option<String> {
     .map(|a| a.id.clone())
 }
 
-/// Closes a debug message the engine shows over the map, once no command is in flight: it offers only a list
-/// of choices, and a player picks Continue.
+/// Closes the debug message the tutorial's save raises while loading, as it names no scenario, once no command is
+/// in flight: it offers only a list of choices, and a player picks Continue. Any other debug message stays, so a real
+/// engine error fails the test.
 pub fn close_debug_message(model: &mut EngineModel) {
     let debug = model.screens().last().and_then(|s| s.context.as_deref()) == Some("DEBUG_MSG");
-    if !debug || model.busy() {
+    let tutorial = top_text(model).contains("non-existent scenario '(null)'");
+    if !debug || !tutorial || model.busy() {
         return;
     }
     if let Some((list, row)) = row_labelled(model, "Continue") {
