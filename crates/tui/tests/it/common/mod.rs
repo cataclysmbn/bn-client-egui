@@ -226,3 +226,16 @@ pub fn dismiss(model: &mut EngineModel) -> bool {
 pub fn map_stack() -> Value {
     fixture("subscribe_result")["result"]["interaction"]["stack"].clone()
 }
+
+/// The engine opening a screen it does not describe (`root: null`) over the map, which then holds the input.
+pub fn undescribed_screen_event() -> Value {
+    let mut stack = map_stack();
+    stack.as_array_mut().unwrap().push(
+        serde_json::json!({"screen_id": "screen:9", "role": "screen", "root": null, "affordances": []}),
+    );
+    serde_json::json!({"jsonrpc": "2.0", "method": "bn.events", "params": {"epoch": "e7f3", "events": [{
+        "sequence": "41", "revision": "32", "type": "interaction.changed", "changes": {"interaction": {
+        "boundary_id": "b:13", "readiness": {"phase": "playing", "game_ready": true,
+            "accepts_interaction_commands": true, "accepts_registered_actions": true},
+        "actions": [], "stack": stack}}}]}})
+}

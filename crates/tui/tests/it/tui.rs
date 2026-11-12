@@ -487,6 +487,19 @@ fn esc_interrupts_the_running_command_and_the_status_line_says_so() {
     assert_eq!(interrupts(&h), 1);
 }
 
+/// Esc interrupts a running command first, as at the map, even while a screen without a description holds the input.
+#[test]
+fn esc_interrupts_the_running_command_under_a_screen_without_a_description() {
+    let (mut app, h) = engine();
+    app.handle_key(ch('l'));
+    assert!(app.model.busy());
+    h.push(crate::common::undescribed_screen_event());
+    app.model.poll();
+    assert!(app.model.busy());
+    app.handle_key(key(KeyCode::Esc));
+    assert_eq!(interrupts(&h), 1);
+}
+
 #[test]
 fn control_function_navigation_and_numpad_keys_reach_the_engines_actions() {
     let (t, h) = session();
