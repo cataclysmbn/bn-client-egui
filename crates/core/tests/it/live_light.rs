@@ -1,23 +1,10 @@
 //! Needs a real engine build: `BN_ENGINE=... cargo test -p bn-client-core --test it live_light:: -- --ignored --nocapture`
 //! Counts the squares of the tutorial's first view by the light level the engine publishes.
+use crate::common::wait_for;
 use bn_client_core::transport::StdioTransport;
-use bn_client_core::watchdog::Watchdog;
 use bn_client_core::{EngineModel, GameModel, Pos};
 use std::collections::BTreeMap;
 use std::time::Duration;
-
-fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineModel) -> bool) {
-    let mut watchdog = Watchdog::new(Duration::from_secs(400), Duration::from_secs(1500));
-    while !done(model) {
-        assert!(
-            !watchdog.expired(model.received()),
-            "timed out waiting for {what}"
-        );
-        model.poll();
-        crate::common::close_debug_message(model);
-        std::thread::sleep(Duration::from_millis(20));
-    }
-}
 
 #[test]
 #[ignore = "requires BN_ENGINE"]

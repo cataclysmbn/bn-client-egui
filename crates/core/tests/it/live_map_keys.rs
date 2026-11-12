@@ -1,28 +1,8 @@
 //! Needs a real engine build: `BN_ENGINE=/path/to/cataclysm-bn-tiles cargo test -p bn-client-core --test it live_map_keys:: -- --ignored --nocapture`
 use crate::common::dismiss_popups;
+use crate::common::wait_for;
 use bn_client_core::transport::StdioTransport;
-use bn_client_core::watchdog::Watchdog;
 use bn_client_core::{EngineModel, GameModel};
-use std::time::Duration;
-
-fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineModel) -> bool) {
-    let mut watchdog = Watchdog::live();
-    while !done(model) {
-        assert!(
-            model.failure().is_none(),
-            "failed while waiting for {what}: {:?}",
-            model.failure()
-        );
-        assert!(
-            !watchdog.expired(model.received()),
-            "timed out waiting for {what}: {:?} {:?}",
-            model.messages(),
-            model.failure()
-        );
-        model.poll();
-        std::thread::sleep(Duration::from_millis(50));
-    }
-}
 
 /// At the tutorial map: `m` after the lessons are out of the way.
 fn at_the_map() -> EngineModel {

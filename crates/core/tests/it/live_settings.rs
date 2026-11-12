@@ -2,24 +2,10 @@
 //! Edits the rule screens of the Settings tab through the client model, in a fresh temporary profile: the
 //! auto pickup and safe mode rules, the distraction and colour managers, through the affordances of their
 //! component screens.
+use crate::common::wait_for;
 use bn_client_core::protocol::{AffordanceRole, Component, InvokeArgs, Row};
 use bn_client_core::transport::StdioTransport;
-use bn_client_core::watchdog::Watchdog;
 use bn_client_core::{EngineModel, GameModel};
-use std::time::Duration;
-
-fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineModel) -> bool) {
-    let mut watchdog = Watchdog::live();
-    while !done(model) {
-        assert!(
-            !watchdog.expired(model.received()),
-            "timed out waiting for {what}: {:?}",
-            model.screens().last().map(|s| &s.context)
-        );
-        model.poll();
-        std::thread::sleep(Duration::from_millis(50));
-    }
-}
 
 fn settled(model: &mut EngineModel, what: &str) {
     wait_for(model, what, |m| !m.busy());

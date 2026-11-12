@@ -1,23 +1,10 @@
 //! Needs a real engine build: `BN_ENGINE=... cargo test -p bn-client-core --test it live_follow:: -- --ignored --nocapture`
 //! Walks ten steps each way on the tutorial map and prints where the player is in the view.
 use crate::common::dismiss_popups;
+use crate::common::wait_for;
 use bn_client_core::transport::StdioTransport;
-use bn_client_core::watchdog::Watchdog;
 use bn_client_core::{EngineModel, GameModel, Pos};
 use std::time::Duration;
-
-fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineModel) -> bool) {
-    let mut watchdog = Watchdog::new(Duration::from_secs(400), Duration::from_secs(1500));
-    while !done(model) {
-        assert!(
-            !watchdog.expired(model.received()),
-            "timed out waiting for {what}"
-        );
-        model.poll();
-        crate::common::close_debug_message(model);
-        std::thread::sleep(Duration::from_millis(20));
-    }
-}
 
 #[test]
 #[ignore = "requires BN_ENGINE"]

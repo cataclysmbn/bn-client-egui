@@ -2,7 +2,6 @@
 //! Times starting the tutorial and loading its save, and what the loading screen showed each time.
 use crate::common::{choose_label, dismiss_popups};
 use bn_client_core::transport::StdioTransport;
-use bn_client_core::watchdog::Watchdog;
 use bn_client_core::{EngineModel, GameModel};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -28,18 +27,9 @@ fn wait_for(
     what: &str,
     mut done: impl FnMut(&EngineModel) -> bool,
 ) -> Phase {
-    let mut watchdog = Watchdog::new(Duration::from_secs(400), Duration::from_secs(1500));
     let mut phase = Phase::default();
     let mut loading_since = None::<Instant>;
-    while !done(model) {
-        assert!(
-            !watchdog.expired(model.received()),
-            "timed out waiting for {what}: {:?}",
-            model.screens().last()
-        );
-        model.poll();
-        // The tutorial save raises a harmless debug message while loading; acknowledge it.
-        crate::common::close_debug_message(model);
+    crate::common::wait_for(model, what, |model| {
         match (model.loading(), loading_since) {
             (Some(l), None) => {
                 loading_since = Some(Instant::now());
@@ -57,8 +47,8 @@ fn wait_for(
             }
             (None, None) => {}
         }
-        std::thread::sleep(Duration::from_millis(20));
-    }
+        done(model)
+    });
     phase
 }
 

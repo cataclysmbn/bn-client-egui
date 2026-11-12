@@ -1,23 +1,10 @@
 //! Needs a real engine build: `BN_ENGINE=/path/to/cataclysm-bn-tiles cargo test -p bn-client-core --test it live_inventory:: -- --ignored --test-threads=1`
 use crate::common::dismiss_popups;
+use crate::common::wait_for;
 use bn_client_core::protocol::InvokeArgs;
 use bn_client_core::transport::StdioTransport;
-use bn_client_core::watchdog::Watchdog;
 use bn_client_core::{EngineModel, GameModel};
 use std::time::Duration;
-
-fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineModel) -> bool) {
-    let mut watchdog = Watchdog::live();
-    while !done(model) {
-        assert!(
-            !watchdog.expired(model.received()),
-            "timed out waiting for {what}: {:?}",
-            model.messages()
-        );
-        model.poll();
-        std::thread::sleep(Duration::from_millis(50));
-    }
-}
 
 fn start_tutorial() -> EngineModel {
     let engine = std::env::var_os("BN_ENGINE").expect("set BN_ENGINE");

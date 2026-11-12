@@ -89,6 +89,7 @@ pub fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&Engin
                 .collect::<Vec<_>>()
         );
         model.poll();
+        close_debug_message(model);
         std::thread::sleep(Duration::from_millis(50));
     }
 }

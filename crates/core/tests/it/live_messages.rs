@@ -1,22 +1,8 @@
 //! Needs a real engine build: `BN_ENGINE=/path/to/cataclysm-bn-tiles cargo test -p bn-client-core --test it live_messages:: -- --ignored --nocapture`
 use crate::common::dismiss_popups;
+use crate::common::wait_for;
 use bn_client_core::transport::StdioTransport;
-use bn_client_core::watchdog::Watchdog;
 use bn_client_core::{EngineModel, GameModel};
-use std::time::Duration;
-
-fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineModel) -> bool) {
-    let mut watchdog = Watchdog::live();
-    while !done(model) {
-        assert!(
-            !watchdog.expired(model.received()),
-            "timed out waiting for {what}: {:?}",
-            model.messages()
-        );
-        model.poll();
-        std::thread::sleep(Duration::from_millis(50));
-    }
-}
 
 /// The game prints "You can't ..." when the avatar tries to go up where nothing leads up; asked twice
 /// in a row the native log counts the repeat, and the client shows one line with "x2".
