@@ -151,15 +151,15 @@ impl<M: GameModel> TuiApp<M> {
         if self.model.loading().is_some() {
             return;
         }
-        if interaction::holding(self.model.screens()).is_some() {
-            return self.components.key(&mut self.model, key);
-        }
         if key.code == KeyCode::Esc {
-            // Esc stops a running activity.
+            // Esc stops a running activity, whichever screen holds the input.
             let stopped = self.model.interrupt();
             if stopped {
                 return;
             }
+        }
+        if interaction::holding(self.model.screens()).is_some() {
+            return self.components.key(&mut self.model, key);
         }
         if let Some(row) = self.actions_open {
             return self.actions_key(row, key.code);
