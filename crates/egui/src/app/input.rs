@@ -114,7 +114,7 @@ impl<M: GameModel> App<M> {
         // The palette and an open menu of the client (the map's right-click menu) have the keyboard; Escape closes
         // them.
         let client = self.palette.is_some() || egui::Popup::is_any_open(ctx);
-        let screen = interaction::described(self.model.screens()).is_some();
+        let screen = interaction::holding(self.model.screens()).is_some();
         if !client {
             self.window_keys(ctx, screen);
             match screen {

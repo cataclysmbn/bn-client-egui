@@ -6,7 +6,9 @@ use bn_client_core::colors::ColorMap;
 use bn_client_core::localise::{Value as Arg, tr, tr_format};
 use bn_client_core::protocol::{ItemListId, SidebarSide};
 use bn_client_core::sidebar::{self as native, Body};
-use bn_client_core::{ActionEntry, Failure, GameModel, Loading, MapMark, MarkRole, Pos, Rgb, keys};
+use bn_client_core::{
+    ActionEntry, Failure, GameModel, Loading, MapMark, MarkRole, Pos, Rgb, interaction, keys,
+};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -149,7 +151,7 @@ impl<M: GameModel> TuiApp<M> {
         if self.model.loading().is_some() {
             return;
         }
-        if component::placement(self.model.screens()).is_some() {
+        if interaction::holding(self.model.screens()).is_some() {
             return self.components.key(&mut self.model, key);
         }
         if key.code == KeyCode::Esc {

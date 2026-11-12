@@ -386,7 +386,7 @@ impl View {
         let Some(name) = token(key) else {
             return;
         };
-        let outcome = match interaction::described(model.screens()) {
+        let outcome = match interaction::holding(model.screens()) {
             Some(screen) => {
                 let extents = &self.extents;
                 let page = |id: &str| extents.get(id).map_or(PAGE, |w| w.visible);

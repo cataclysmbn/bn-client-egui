@@ -192,7 +192,7 @@ impl<M: GameModel> App<M> {
         // A Tab the screen takes is its own: egui must not also walk its focus onto a widget. Any other Tab
         // walks egui's focus over the buttons.
         let takes = |key: &String| {
-            interaction::described(self.model.screens()).is_some_and(|top| {
+            interaction::holding(self.model.screens()).is_some_and(|top| {
                 top.affordances
                     .iter()
                     .any(|a| a.enabled && a.keys.contains(key))
@@ -205,7 +205,7 @@ impl<M: GameModel> App<M> {
             ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
         }
         for key in keys {
-            let Some(top) = interaction::described(self.model.screens()) else {
+            let Some(top) = interaction::holding(self.model.screens()) else {
                 return;
             };
             // An enabled key field takes the key as its text, and the screen does not see it; Escape still

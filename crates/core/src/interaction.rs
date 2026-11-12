@@ -42,11 +42,14 @@ pub fn game_hidden(stack: &[Screen]) -> bool {
     titled(stack) || stack.iter().any(|s| s.role == ScreenRole::Workspace)
 }
 
+/// The top screen when it holds the input: it is not the map, described by components or not.
+pub fn holding(stack: &[Screen]) -> Option<&Screen> {
+    stack.last().filter(|s| s.role != ScreenRole::Map)
+}
+
 /// The top screen when the engine describes it by components and it is not the map, which the map view draws.
 pub fn described(stack: &[Screen]) -> Option<&Screen> {
-    stack
-        .last()
-        .filter(|s| s.role != ScreenRole::Map && s.root.is_some())
+    holding(stack).filter(|s| s.root.is_some())
 }
 
 /// What a command is built against.
