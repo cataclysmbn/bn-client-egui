@@ -76,9 +76,10 @@ impl<M: GameModel> App<M> {
             )
             .size()
             / unit;
-        let fit = (room.x / (cols.max(1) as f32 * cell.x))
-            .min(room.y / (rows.len().max(1) as f32 * cell.y));
-        let font = egui::FontId::monospace(fit.clamp(10.0, 40.0));
+        let wide = room.x / (cols.max(1) as f32 * cell.x);
+        let tall = room.y / (rows.len().max(1) as f32 * cell.y);
+        // Only the width shrinks the font past the least readable size: columns past it would spill out of the window.
+        let font = egui::FontId::monospace(tall.clamp(10.0, 40.0).min(wide).max(1.0));
         let colors = self.model.colors();
         let paint = |index: u8| {
             let c = colors.index(index);
