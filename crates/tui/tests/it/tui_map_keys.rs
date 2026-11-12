@@ -8,14 +8,20 @@ use serde_json::{Value, json};
 
 /// A session at the map, whose engine holds eight commands behind the running one.
 fn walking() -> (TuiApp<EngineModel>, ScriptHandle) {
+    at(vec![])
+}
+
+/// The same with `over` opened over the map.
+fn at(over: Vec<Value>) -> (TuiApp<EngineModel>, ScriptHandle) {
     let mut hello = fixture("hello_result");
     hello["result"]["limits"]["screen_queue"] = json!(8);
     let mut subscribe = fixture("subscribe_result");
-    subscribe["result"]["interaction"]["stack"] = json!([{
+    let map = json!({
         "screen_id": "screen:map:e1", "role": "map",
         "root": {"id": "map:world", "kind": "map", "affordances": [], "mode": "world"},
         "affordances": [{"id": "RIGHT", "label": "Move East", "keys": ["RIGHT", "l"],
-            "enabled": true, "expect": "screen"}]}]);
+            "enabled": true, "expect": "screen"}]});
+    subscribe["result"]["interaction"]["stack"] = json!([vec![map], over].concat());
     let (t, script) = ScriptedTransport::new();
     let t = (0..20).fold(
         t.on("bn.hello", vec![hello]).on(
@@ -58,4 +64,16 @@ fn a_held_arrow_sends_every_repeat_to_the_engine_up_to_the_depth_of_its_queue() 
         assert_eq!(command["expect"], json!({"screen_id": "screen:map:e1"}));
         assert_eq!(command["operation"]["affordance_id"], "RIGHT");
     }
+}
+
+/// A screen the engine does not describe still holds the input over the map: no key of the map runs.
+#[test]
+fn a_screen_without_a_description_keeps_the_maps_keys() {
+    let (mut app, script) = at(vec![
+        json!({"screen_id": "screen:9", "role": "screen", "root": null,
+        "affordances": []}),
+    ]);
+    app.handle_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+    app.handle_key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::NONE));
+    assert_eq!(submits(&script), Vec::<Value>::new());
 }

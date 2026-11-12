@@ -1924,3 +1924,16 @@ fn committed_text_reaches_a_raw_screen_a_character_at_a_time() {
         .collect::<Vec<_>>();
     assert_eq!(texts.first(), Some(&json!("日")), "{texts:?}");
 }
+
+/// A screen the engine does not describe still holds the input over the map: no key of the map runs.
+#[test]
+fn a_screen_without_a_description_keeps_the_maps_keys() {
+    let map = fixture("subscribe_result")["result"]["interaction"]["stack"][0].clone();
+    let screen =
+        json!({"screen_id": "screen:9", "role": "screen", "root": null, "affordances": []});
+    let (mut h, script) = stacked(vec![map, screen]);
+    h.event(egui::Event::Text("l".into()));
+    h.key_press(egui::Key::ArrowRight);
+    h.run_steps(3);
+    assert_eq!(submits(&script), Vec::<Value>::new());
+}
