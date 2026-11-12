@@ -60,7 +60,8 @@ impl<M: GameModel> App<M> {
             .auto_shrink([false, true])
             .show(ui, |ui| self.sidebar_panels(ui, layout));
         let mut state = output.state;
-        let settled = !ui.input(|i| i.pointer.any_down());
+        // A wheel or touchpad moves the rows a few points a frame; they settle on a row once it stops.
+        let settled = !ui.input(|i| i.pointer.any_down() || i.is_scrolling());
         let top = row.map(|r| (state.offset.y / r).round() * r);
         if let Some(top) = top.filter(|t| settled && (t - state.offset.y).abs() > 0.5) {
             state.offset.y = top;
