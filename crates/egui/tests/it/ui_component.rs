@@ -640,6 +640,16 @@ fn a_canvas_is_sized_to_the_window_and_keeps_its_grid() {
     assert!(row.width() <= 240.0, "{row:?}");
 }
 
+/// A canvas too wide for a narrow window shrinks its font below the least readable size rather than spill out.
+#[test]
+fn a_wide_canvas_draws_no_wider_than_a_narrow_window() {
+    let (mut h, _) = harness(game(80, vec![json!([["x".repeat(80), 15, 0]])]));
+    h.set_size(egui::vec2(240.0, 300.0));
+    h.run_steps(4);
+    let row = h.get_by_label(&"x".repeat(80)).rect();
+    assert!(row.max.x <= 240.0, "{row:?}");
+}
+
 #[test]
 fn a_canvas_row_of_wide_glyphs_is_as_wide_as_the_same_cells_of_narrow_ones() {
     let rows = vec![
