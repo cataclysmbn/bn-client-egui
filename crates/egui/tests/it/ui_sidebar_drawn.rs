@@ -3,7 +3,7 @@
 use crate::common::{fixture, session};
 use bn_client_egui::{App, EngineModel};
 use eframe::egui;
-use egui_kittest::Harness;
+use egui_kittest::{Harness, kittest::Queryable};
 use serde_json::{Value, json};
 
 fn example(name: &str) -> Value {
@@ -36,40 +36,18 @@ fn hidden(h: &Harness<'_, App<EngineModel>>) -> Vec<(String, f32)> {
         .collect()
 }
 
-#[test]
-fn a_drawn_sidebar_taller_than_the_window_never_cuts_a_row() {
-    for (width, height) in [(1280.0, 720.0), (1000.0, 500.0), (1280.0, 640.0)] {
-        let (t, script) = session();
-        let mut h = Harness::builder()
-            .with_size(egui::vec2(width, height))
-            .build_ui_state(
-                |ui, app: &mut App<EngineModel>| app.show(ui),
-                App::new(EngineModel::new(Box::new(t))),
-            );
-        h.run_steps(3);
-        let mut event = fixture("events_41_walk");
-        let mut avatar = example("avatar with creatures on the compass");
-        let rows = (0..60)
-            .map(|n| json!([[format!("row{n:02}"), 7, 0]]))
-            .collect::<Vec<_>>();
-        avatar["sidebar"] =
-            json!({"side": "right", "width": 50, "canvas": {"cols": 50, "rows": rows}});
-        event["params"]["events"][0]["changes"]["avatar"] = avatar;
-        script.push(event);
-        h.run_steps(6);
-        assert_eq!(hidden(&h), vec![], "{width}x{height}");
-    }
-}
-
-#[test]
-fn a_drawn_sidebar_keeps_its_rows_whole_under_a_canvas_screen_of_a_bigger_font() {
+/// A session at `size` whose engine draws a sidebar of 60 rows, `row00` to `row59`.
+fn tall_sidebar(
+    size: egui::Vec2,
+) -> (
+    Harness<'static, App<EngineModel>>,
+    bn_client_egui::transport::ScriptHandle,
+) {
     let (t, script) = session();
-    let mut h = Harness::builder()
-        .with_size(egui::vec2(1000.0, 500.0))
-        .build_ui_state(
-            |ui, app: &mut App<EngineModel>| app.show(ui),
-            App::new(EngineModel::new(Box::new(t))),
-        );
+    let mut h = Harness::builder().with_size(size).build_ui_state(
+        |ui, app: &mut App<EngineModel>| app.show(ui),
+        App::new(EngineModel::new(Box::new(t))),
+    );
     h.run_steps(3);
     let mut event = fixture("events_41_walk");
     let mut avatar = example("avatar with creatures on the compass");
@@ -80,6 +58,42 @@ fn a_drawn_sidebar_keeps_its_rows_whole_under_a_canvas_screen_of_a_bigger_font()
     event["params"]["events"][0]["changes"]["avatar"] = avatar;
     script.push(event);
     h.run_steps(4);
+    (h, script)
+}
+
+#[test]
+fn a_drawn_sidebar_taller_than_the_window_never_cuts_a_row() {
+    for (width, height) in [(1280.0, 720.0), (1000.0, 500.0), (1280.0, 640.0)] {
+        let (mut h, _script) = tall_sidebar(egui::vec2(width, height));
+        h.run_steps(2);
+        assert_eq!(hidden(&h), vec![], "{width}x{height}");
+    }
+}
+
+/// A touchpad scrolls a few points a frame; the sidebar follows it and still ends on whole rows.
+#[test]
+fn a_drawn_sidebar_scrolls_by_a_touchpad() {
+    let (mut h, _script) = tall_sidebar(egui::vec2(1000.0, 500.0));
+    let top = h.get_by_label("row00").rect().top();
+    h.hover_at(h.get_by_label("row05").rect().center());
+    for _ in 0..20 {
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, -4.0),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.step();
+    }
+    h.run_steps(30);
+    let moved = top - h.get_by_label("row00").rect().top();
+    assert!(moved > 40.0, "the rows moved up {moved}");
+    assert_eq!(hidden(&h), vec![]);
+}
+
+#[test]
+fn a_drawn_sidebar_keeps_its_rows_whole_under_a_canvas_screen_of_a_bigger_font() {
+    let (mut h, script) = tall_sidebar(egui::vec2(1000.0, 500.0));
     let map = fixture("subscribe_result")["result"]["interaction"]["stack"][0].clone();
     let screen = json!({"screen_id": "screen:9", "role": "dialog", "title": "Big",
         "root": {"id": "canvas", "kind": "canvas", "cols": 4, "rows": [[["big", 15, 0]]]},
