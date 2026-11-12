@@ -1906,3 +1906,21 @@ fn every_tab_of_a_strip_too_narrow_for_one_row_is_on_screen() {
     }
     assert!(h.query_by_label("⋯").is_none(), "no tab menu");
 }
+
+/// Text an input method commits at once reaches a screen that reads its keys raw one character at a time, as the
+/// engine reads longer text as the name of a key.
+#[test]
+fn committed_text_reaches_a_raw_screen_a_character_at_a_time() {
+    let raw = json!({"id": "bn:key", "label": "Key", "keys": [], "enabled": true, "expect": "screen",
+        "role": "edit", "args": {"text": {}}});
+    let canvas =
+        json!({"id": "canvas:screen", "kind": "canvas", "cols": 4, "rows": [[["abc", 7, 0]]]});
+    let (mut h, script) = harness(dialog(canvas, vec![raw]));
+    h.event(egui::Event::Text("日本語".into()));
+    h.run_steps(3);
+    let texts = submits(&script)
+        .into_iter()
+        .map(|s| s["operation"]["args"]["text"].clone())
+        .collect::<Vec<_>>();
+    assert_eq!(texts.first(), Some(&json!("日")), "{texts:?}");
+}
