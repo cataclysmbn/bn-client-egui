@@ -49,9 +49,19 @@ fn clipboard_chord(key: egui::Key) -> Option<FrameKey> {
     })
 }
 
-/// The keys pressed this frame, in the order they came.
+/// The keys pressed this frame, in the order they came; text an input method commits at once is a key per character.
 pub(super) fn frame_keys(ctx: &egui::Context) -> Vec<FrameKey> {
-    ctx.input(|i| i.events.iter().filter_map(frame_key).collect())
+    let typed = |e: &egui::Event| match e {
+        egui::Event::Text(t) => t.chars().map(|c| egui::Event::Text(c.into())).collect(),
+        e => vec![e.clone()],
+    };
+    ctx.input(|i| {
+        i.events
+            .iter()
+            .flat_map(typed)
+            .filter_map(|e| frame_key(&e))
+            .collect()
+    })
 }
 
 /// The keys that move among rows, tabs and squares: a window with the keyboard keeps them whether or not it can
