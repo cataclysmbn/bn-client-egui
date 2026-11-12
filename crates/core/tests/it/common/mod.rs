@@ -72,8 +72,27 @@ pub fn step(model: &mut EngineModel, dx: i32, dy: i32) -> bool {
 }
 
 /// Polls the model until `done`; the engine is silent while it loads, so the watchdog is the live one.
-pub fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&EngineModel) -> bool) {
-    let mut watchdog = Watchdog::live();
+pub fn wait_for(model: &mut EngineModel, what: &str, done: impl FnMut(&EngineModel) -> bool) {
+    poll_until(
+        model,
+        what,
+        (Watchdog::live(), Duration::from_millis(50)),
+        done,
+    );
+}
+
+/// The same for a probe that samples every 20 ms and lets a slow engine stay silent for 400 s, 1500 s in all.
+pub fn wait_long(model: &mut EngineModel, what: &str, done: impl FnMut(&EngineModel) -> bool) {
+    let watchdog = Watchdog::new(Duration::from_secs(400), Duration::from_secs(1500));
+    poll_until(model, what, (watchdog, Duration::from_millis(20)), done);
+}
+
+fn poll_until(
+    model: &mut EngineModel,
+    what: &str,
+    (mut watchdog, every): (Watchdog, Duration),
+    mut done: impl FnMut(&EngineModel) -> bool,
+) {
     while !done(model) {
         let failure = model.failure().filter(|f| f.kind != FailureKind::Stalled);
         assert!(failure.is_none(), "waiting for {what}: {failure:?}");
@@ -90,7 +109,7 @@ pub fn wait_for(model: &mut EngineModel, what: &str, mut done: impl FnMut(&Engin
         );
         model.poll();
         close_debug_message(model);
-        std::thread::sleep(Duration::from_millis(50));
+        std::thread::sleep(every);
     }
 }
 

@@ -1,7 +1,7 @@
 //! Needs a real engine build: `BN_ENGINE=... cargo test -p bn-client-core --test it live_follow:: -- --ignored --nocapture`
 //! Walks ten steps each way on the tutorial map and prints where the player is in the view.
 use crate::common::dismiss_popups;
-use crate::common::wait_for;
+use crate::common::wait_long as wait_for;
 use bn_client_core::transport::StdioTransport;
 use bn_client_core::{EngineModel, GameModel, Pos};
 use std::time::Duration;

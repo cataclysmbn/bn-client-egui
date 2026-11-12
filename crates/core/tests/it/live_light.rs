@@ -1,6 +1,6 @@
 //! Needs a real engine build: `BN_ENGINE=... cargo test -p bn-client-core --test it live_light:: -- --ignored --nocapture`
 //! Counts the squares of the tutorial's first view by the light level the engine publishes.
-use crate::common::wait_for;
+use crate::common::wait_long as wait_for;
 use bn_client_core::transport::StdioTransport;
 use bn_client_core::{EngineModel, GameModel, Pos};
 use std::collections::BTreeMap;

@@ -29,7 +29,7 @@ fn wait_for(
 ) -> Phase {
     let mut phase = Phase::default();
     let mut loading_since = None::<Instant>;
-    crate::common::wait_for(model, what, |model| {
+    crate::common::wait_long(model, what, |model| {
         match (model.loading(), loading_since) {
             (Some(l), None) => {
                 loading_since = Some(Instant::now());
